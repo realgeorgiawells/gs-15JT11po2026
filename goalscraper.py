@@ -950,6 +950,7 @@ class Build:
         self.tsdb_aliases = {}
         self.fixture_fixes = {}     # config/fixture_fixes.json: wrong dates in TheSportsDB, corrected by hand
         self.tsdb_used, self.tsdb_skipped, self.tsdb_leagues = Counter(), [], {}
+        self.tsdb_dropped = set()   # TheSportsDB games that OpenFootAPI now lists itself (duplicates, removed)
         self.other = comp_doc["other_league_strength"]
         self.confed = comp_doc["confederation_strength"]
         self.nat_table_src = comp_doc.get("national_team_strength")
@@ -1039,9 +1040,26 @@ class Build:
         if not got:
             self.notes.append(f"No finished games returned for {self.store.comp_name(cid)} {season}")
 
+    def drop_tsdb_duplicates(self):
+        """Remove TheSportsDB games that OpenFootAPI now lists itself (same competition and teams, within 36 hours)."""
+        listed = defaultdict(list)
+        for k, v in self.store.matches.items():
+            if not k.startswith("tsdb_"):
+                listed[(v[0], v[3], v[4])].append(v[2])
+        for k in [k for k, v in self.store.matches.items() if k.startswith("tsdb_")
+                  and any(abs(t - v[2]) <= 36 * 3600 for t in listed.get((v[0], v[3], v[4]), []))]:
+            del self.store.matches[k]
+            self.tsdb_dropped.add(k)
+
     def add_tsdb_fixtures(self):
         """Competitions where OpenFootAPI only sends results: take the next 24 hours' games from TheSportsDB and
         match both teams to OpenFootAPI's (strictly; a game is skipped rather than guessed)."""
+        try:
+            self._add_tsdb_fixtures()
+        finally:
+            self.drop_tsdb_duplicates()
+
+    def _add_tsdb_fixtures(self):
         old = self.ref_ts - 20 * 86400
         for k in [k for k, v in self.store.matches.items() if k.startswith("tsdb_") and v[2] < old]:
             del self.store.matches[k]
@@ -1920,6 +1938,10 @@ def main(argv=None):
 
     # ---- picks per day; games from the last list that have kicked off since are kept as they were ----
     old = load_json(DATA / "today.json", {}) or {}
+    for m in list(plog.months.values()):
+        for fid in [f for f in m if f in build.tsdb_dropped and not isinstance(m[f].get("r"), list)]:
+            m.pop(fid)
+            plog.dirty.update(k for k, v in plog.months.items() if v is m)
     for fid, fix in build.fixture_fixes.items():
         if fix.get("skip") or fix.get("kickoff"):
             right = None if fix.get("skip") else int(datetime.fromisoformat(fix["kickoff"]).timestamp())
@@ -1932,7 +1954,8 @@ def main(argv=None):
     first_day = now_local.date().isoformat()
     carry = []
     for g in old.get("games", []):
-        if g["fid"] in new_ids or g["ts"] > build.ref_ts or "postponed" in g.get("tags", []) or g["fid"] in build.fixture_fixes:
+        if g["fid"] in new_ids or g["ts"] > build.ref_ts or "postponed" in g.get("tags", []) or g["fid"] in build.fixture_fixes \
+                or g["fid"] in build.tsdb_dropped or (g["fid"].startswith("tsdb_") and g["fid"] not in store.matches):
             continue
         if datetime.fromtimestamp(g["ts"], tz).date().isoformat() >= first_day:
             g["_carry"] = True
