@@ -199,6 +199,14 @@ nav button.on::before{content:"";position:absolute;top:0;left:25%;right:25%;heig
 .chk.overall{background:rgba(201,165,74,.04)}
 .fold .rv{color:#f2c56b}
 .ft{color:var(--text);font-weight:800;font-variant-numeric:tabular-nums}
+
+.sg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:2px 0 12px}
+.sg .c{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-variant-numeric:tabular-nums}
+.sg .c.on{border-color:rgba(201,165,74,.7);background:rgba(201,165,74,.08)}
+.sg .c i{display:block;font:700 9px/1.2 var(--engraved);font-style:normal;letter-spacing:1px;color:var(--faint);text-transform:uppercase}
+.sg .c b{display:block;font-size:20px;font-weight:800;margin:2px 0}
+.sg .c small{display:block;font-size:11.5px;color:var(--mute);line-height:1.35}
+.sg .c .pk{display:inline;font-size:11.5px;color:var(--gold-hi);margin:0}
 </style>
 </head>
 <body>
@@ -301,12 +309,24 @@ function details(g, key){
     btts: `${esc(g.home.name)} score <b>${pct(g.p_home_score)}</b> · ${esc(g.away.name)} score <b>${pct(g.p_away_score)}</b>`,
   }[key] || "";
   return `<div class="det ${OPEN.has(key + "-" + g.fid) ? "open" : ""}" data-det="${key}-${g.fid}">
+    ${allScores(g)}
     <div class="wdl"><span style="width:${g.pw_home * 100}%"></span><span style="width:${g.pd * 100}%"></span><span style="width:${g.pw_away * 100}%"></span></div>
     <div class="wdlk"><span>${esc(g.home.name)} ${pct(g.pw_home)}</span><span>Draw ${pct(g.pd)}</span><span>${esc(g.away.name)} ${pct(g.pw_away)}</span></div>
     <div class="tr"><div class="n">${esc(g.home.name)}</div>${rates(g.home)}</div>
     <div class="tr"><div class="n">${esc(g.away.name)}</div>${rates(g.away)}</div>
     <div class="dl">${extra}<br>Expected goals <b>${g.xg_home.toFixed(2)} – ${g.xg_away.toFixed(2)}</b> · ${esc(g.round)}${g.tags.includes("limited_data") ? "<br>Limited data: few results for at least one team, so the score is trimmed slightly." : ""}</div>
   </div>`;
+}
+/* the fixture's score in every section, shown when any game is tapped */
+function allScores(g){
+  const tile = (k, what, p) => {
+    const s = g.sec[k], mark = passOf(k)[g.intl ? 1 : 0];
+    const blocked = k === "misses" && s.rank == null && g.sec.ballon.pick;
+    const status = s.pick ? `<b class="pk">PICK${s.rank ? " #" + s.rank : ""}</b>` : blocked ? "On Ballon d'Or" : `Below ${mark}`;
+    return `<div class="c ${s.pick ? "on" : ""}"><i>${SECNAME[k]}</i><b style="color:${blocked ? "var(--mute)" : hue(s.score)}">${blocked ? "–" : s.score.toFixed(1)}</b>
+      <small>${what} ${pct(p, 1)}</small><small>${status}</small></div>`;
+  };
+  return `<div class="sg">${tile("goals", "Goal", 1 - g.p00)}${tile("misses", esc(teamOf(g, "misses")) + " not to win", g.sec.misses.p)}${tile("ballon", esc(teamOf(g, "ballon")) + " to win", g.sec.ballon.p)}${tile("btts", "Both score", g.p_btts)}</div>`;
 }
 function pickRow(g, key){
   const s = g.sec[key], [v, l] = SEC[key].fig(g);
@@ -620,6 +640,7 @@ function howView(){
     <h3>International pass mark</h3>Internationals start with a lower pass mark because national teams play few games, which keeps their scores lower. It rises 1 point for every 50 international games Goalscraper has predicted and settled, up to the club mark, and pauses while the model check flags internationals.
     <h3>Record</h3>Each section's tab shows its hit rate over the last 30 days and all time, how each score band and competition has done, and every settled pick by day. All results holds every result stored, with Goalscraper's scores for the games it rated, and the model check: forecast against actual for each competition, flagged when the gap is too big to be bad luck.
     <h3>By competition</h3>In the menu: for each competition, the best 5 Easy Goals and best 3 Raining Goals games of the day, ranked within that competition, whether or not they made the main lists. Games that are also section picks say PICK.
+    <h3>Tap a game</h3>Tapping any game, in any list, shows its score in all four sections, the chance behind each, and whether it's a pick, plus the win/draw/loss chances and both teams' ratings.
     <h3>All games</h3>Each game shows its score in every section: EG = Easy Goals, BD = Ballon d'Or, MI = Misses, RG = Raining Goals.
     <h3>Reality check</h3>Scores are a ranking, not a guarantee. At short prices one losing pick can wipe out many winners. The Record screen shows how each section is really doing.</div>`;
 }
