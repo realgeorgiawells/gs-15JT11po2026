@@ -647,6 +647,10 @@ def match_probs(lh, la, rho, maxg=10):
 
 def calibrated(lh, la, group, ms):
     """Apply the self-adjusted factors for this group ('club' or 'intl')."""
+    # spread correction: pull each team's expected goals part of the way back towards an average team's
+    k, mu = ms.get("spread", {}).get(group, 1.0), ms.get("mu", {}).get(group, 1.4)
+    if k != 1.0 and lh > 0 and la > 0:
+        lh, la = mu * (lh / mu) ** k, mu * (la / mu) ** k
     f = ms["fav"][group]
     if lh >= la:
         lh2, la2 = lh * math.exp(f), la * math.exp(-f)
@@ -811,7 +815,9 @@ class PredLog:
 # ----------------------------------------------------------------------------------------------
 # Model state: what the daily self-adjustment has learned (data/model_state.json)
 # ----------------------------------------------------------------------------------------------
-LIMITS = {"rho": (-0.20, 0.05, 0.01), "fav": (-0.15, 0.15, 0.01), "z00": (-0.60, 0.60, 0.04), "btts": (-0.50, 0.50, 0.04)}
+LIMITS = {"rho": (-0.20, 0.05, 0.01), "fav": (-0.15, 0.15, 0.01), "z00": (-0.60, 0.60, 0.04), "btts": (-0.50, 0.50, 0.04),
+          "spread": (0.40, 1.00, 0.05)}
+SPREAD_START = {"club": 0.70, "intl": 0.75}       # fitted on the first 1,100 settled games (30 Nov 2026)
 MIN_GAMES = {"club": 400, "intl": 150}
 
 
@@ -820,7 +826,8 @@ def default_state(S):
     return {"version": 1, "rho": {"club": sv["draw_correction"], "intl": sv["draw_correction"]},
             "fav": {"club": 0.0, "intl": 0.0}, "z00": {"club": 0.0, "intl": 0.0}, "btts": {"club": 0.0, "intl": 0.0},
             "form_weight": sv["form_weight"], "half_life": sv["strength_half_life_days"], "league_adj": {},
-            "tuning": {}, "changes": [], "replay_back_to": None}
+            "tuning": {}, "changes": [], "replay_back_to": None,
+            "spread": dict(SPREAD_START), "mu": {"club": 1.39, "intl": 1.46}}
 
 
 class Calibrator:
@@ -850,6 +857,13 @@ class Calibrator:
             w = 0.5 ** (max(0, self.ref_ts - e["ts"]) / 86400 / 120)
             p = calibrated(e["lh"], e["la"], group, ms)
             gh, ga = e["r"]
+            if param == "spread":
+                k, mu = value, ms["mu"][group]
+                for lam, g in ((e["lh"], gh), (e["la"], ga)):
+                    lam = mu * (lam / mu) ** k
+                    tot -= w * (g * math.log(lam) - lam - math.lgamma(g + 1))
+                wsum += w
+                continue
             if param in ("rho", "fav"):
                 q = p["w"] if gh > ga else p["d"] if gh == ga else p["l"]
             elif param == "z00":
@@ -865,7 +879,11 @@ class Calibrator:
             rows = self.settled(group)
             if len(rows) < MIN_GAMES[group]:
                 continue
-            for param in ("rho", "fav", "z00", "btts"):
+            # average goals per team, recent games weighted more (the point the spread correction pulls towards)
+            ws = [(0.5 ** (max(0, self.ref_ts - e["ts"]) / 86400 / 120), e["r"][0] + e["r"][1]) for e in rows]
+            self.ms.setdefault("mu", {})[group] = round(sum(w * g for w, g in ws) / (2 * sum(w for w, _ in ws)), 3)
+            self.ms.setdefault("spread", dict(SPREAD_START))
+            for param in ("spread", "rho", "fav", "z00", "btts"):
                 lo, hi, step = LIMITS[param]
                 cur = self.ms[param][group]
                 cands = {v: self.loss(rows, param, group, v) for v in (max(lo, cur - step), cur, min(hi, cur + step))}
@@ -873,11 +891,12 @@ class Calibrator:
                 if best != cur and cands[cur] - cands[best] > 2e-5:
                     self.ms[param][group] = round(best, 4)
                     who = "Internationals" if group == "intl" else "Clubs"
-                    more = (best < cur) if param == "rho" else (best > cur)
+                    more = (best < cur) if param in ("rho", "spread") else (best > cur)
                     what = {"rho": ("draws forecast", "draws ran above forecast", "draws ran below forecast"),
                             "fav": ("favourites' strength", "favourites did better than forecast", "favourites did worse than forecast"),
                             "z00": ("0-0 allowance", "0-0s ran above forecast", "0-0s ran below forecast"),
-                            "btts": ("both-score allowance", "both teams scored more than forecast", "both teams scored less than forecast")}[param]
+                            "btts": ("both-score allowance", "both teams scored more than forecast", "both teams scored less than forecast"),
+                            "spread": ("pull towards an average game", "high- and low-scoring forecasts were too extreme", "forecasts were too cautious")}[param]
                     self.note(f"{who}: {what[0]} {'raised' if more else 'lowered'} slightly "
                               f"({what[1] if more else what[2]}, {len(rows)} games).")
 
@@ -1849,6 +1868,10 @@ def main(argv=None):
     archive = Archive(DATA / "archive")
     first_archive = not archive.months_on_disk()
     ms = load_json(DATA / "model_state.json", None) or default_state(settings)
+    if "spread" not in ms:
+        ms.setdefault("changes", []).insert(0, {"date": now_local.date().isoformat(), "text":
+            "Spread correction added: forecasts are pulled part of the way back towards an average game "
+            "(clubs 0.70, internationals 0.75), because high- and low-scoring games were forecast too extreme."})
     for k, v in default_state(settings).items():
         ms.setdefault(k, v)
     build = Build(api, settings, comp_doc, store, ref, ms)
