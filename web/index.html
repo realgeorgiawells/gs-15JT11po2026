@@ -262,8 +262,8 @@ const SEC = {
            fig: g => [pct(g.sec.misses.p, 0), "not to win"]},
   ballon: {name: "Ballon d'Or",  blurb: () => `Teams to win, most likely first. A score of 65 is about an 84% chance.`,
            fig: g => [pct(g.sec.ballon.p, 0), "to win"]},
-  btts:   {name: "Raining Goals",blurb: () => "Games most likely to see both teams score.",
-           fig: g => [pct(g.p_btts, 0), "both score"]},
+  btts:   {name: "Raining Goals",blurb: () => "Games most likely to have three or more goals (over 2.5).",
+           fig: g => [pct(g.p_over25, 0), "3+ goals"]},
 };
 /* the app shows one Irish day at a time: today's picks, switching to the next day at midnight */
 const gameDay = g => g.day || new Intl.DateTimeFormat("en-CA", {timeZone: TZ}).format(new Date(g.ts * 1000));
@@ -306,7 +306,7 @@ function details(g, key){
     goals: `Chance of 0-0 <b>${pct(g.p00, 1)}</b>`,
     misses: `${esc(teamOf(g, "misses"))} to lose or draw <b>${pct(g.sec.misses.p, 1)}</b> · model price for them to win about <b>${odds(1 - g.sec.misses.p)}</b>`,
     ballon: `${esc(teamOf(g, "ballon"))} to win <b>${pct(g.sec.ballon.p, 1)}</b> · model price about <b>${odds(g.sec.ballon.p)}</b>`,
-    btts: `${esc(g.home.name)} score <b>${pct(g.p_home_score)}</b> · ${esc(g.away.name)} score <b>${pct(g.p_away_score)}</b>`,
+    btts: `3+ goals <b>${pct(g.p_over25, 1)}</b> · both teams score ${pct(g.p_btts)} (${esc(g.home.name)} ${pct(g.p_home_score)}, ${esc(g.away.name)} ${pct(g.p_away_score)})`,
   }[key] || "";
   return `<div class="det ${OPEN.has(key + "-" + g.fid) ? "open" : ""}" data-det="${key}-${g.fid}">
     ${allScores(g)}
@@ -326,7 +326,7 @@ function allScores(g){
     return `<div class="c ${s.pick ? "on" : ""}"><i>${SECNAME[k]}</i><b style="color:${blocked ? "var(--mute)" : hue(s.score)}">${blocked ? "–" : s.score.toFixed(1)}</b>
       <small>${what} ${pct(p, 1)}</small><small>${status}</small></div>`;
   };
-  return `<div class="sg">${tile("goals", "Goal", 1 - g.p00)}${tile("misses", esc(teamOf(g, "misses")) + " not to win", g.sec.misses.p)}${tile("ballon", esc(teamOf(g, "ballon")) + " to win", g.sec.ballon.p)}${tile("btts", "Both score", g.p_btts)}</div>`;
+  return `<div class="sg">${tile("goals", "Goal", 1 - g.p00)}${tile("misses", esc(teamOf(g, "misses")) + " not to win", g.sec.misses.p)}${tile("ballon", esc(teamOf(g, "ballon")) + " to win", g.sec.ballon.p)}${tile("btts", "3+ goals", g.p_over25)}</div>`;
 }
 function pickRow(g, key){
   const s = g.sec[key], [v, l] = SEC[key].fig(g);
@@ -478,7 +478,7 @@ function recSection(key){
   let h = `<div class="stats">${card("Last 30 days", S.d30)}${card("All time", S.all)}</div>`;
   const extra = [];
   if (S.pending) extra.push(`${S.pending} pick${S.pending === 1 ? "" : "s"} waiting for results`);
-  if (S.v1) extra.push(`${S.v1} first-version pick${S.v1 === 1 ? "" : "s"} shown below but not counted`);
+  if (S.v1) extra.push(`${S.v1} older pick${S.v1 === 1 ? "" : "s"} (first version${key === "btts" ? " or both teams to score" : ""}) shown below but not counted`);
   if (extra.length) h += `<div class="small">${extra.join(" · ")}</div>`;
   if ((S.bands || []).length) {
     h += `<div class="sh" style="padding-bottom:6px"><h2 style="font-size:12px">By score</h2><p>Do higher scores win more often? All time.</p></div><div class="panel">` +
@@ -501,7 +501,7 @@ function recSection(key){
       const what = key === "misses" ? ` · ${who} not to win` : key === "ballon" ? ` · ${who} to win` : "";
       const res = p.res === "void" ? "Void" : `${p.result[0]}–${p.result[1]} ${p.res === "won" ? "✓" : "✕"}`;
       return `<div class="cov"><div class="vb" style="color:${hue(p.score)}">${Math.round(p.score)}</div>
-        <div><div class="t">${nm("home")} v ${nm("away")}</div><div class="m">${p.rank ? `#${p.rank}` : ""}${what} · ${esc(p.comp)}${p.v1 ? ` <span class="chip grey">First version</span>` : ""}</div></div>
+        <div><div class="t">${nm("home")} v ${nm("away")}</div><div class="m">${p.rank ? `#${p.rank}` : ""}${what} · ${esc(p.comp)}${p.v1 ? ` <span class="chip grey">First version</span>` : p.bt ? ` <span class="chip grey">Old bet: both teams to score</span>` : ""}</div></div>
         <span class="res ${p.res}">${res}</span></div>`; }).join("") + `</div>`;
   }
   if (days.length > recDays) h += fold("data-older", false, `SHOW OLDER (${days.length - recDays} MORE DAY${days.length - recDays === 1 ? "" : "S"})`);
@@ -525,12 +525,12 @@ function checkFold(){
   const rv = C.rows.filter(r => r.review).length;
   let h = fold("data-chk", chkOpen, `MODEL CHECK${rv ? ` · <span class="rv">${rv} TO REVIEW</span>` : ""}`);
   if (!chkOpen) return h;
-  const L = {p00: "0-0", draw: "Draws", home: "Home wins", btts: "Both score"};
+  const L = {p00: "0-0", draw: "Draws", home: "Home wins", o25: "3+ goals"};
   const rows = C.rows.filter(r => !resComp || r.overall || r.comp === resComp)
     .sort((a, b) => (b.overall - a.overall) || (b.review - a.review) || (b.n - a.n));
   h += `<div class="small">Every game Goalscraper rated in the last ${C.days} days, not just picks. Forecast → actual, per 100 games. <span class="chip amber">Review</span> means a gap too big to be bad luck, so the model may be off there. Under ${C.min_games} games isn't flagged.</div><div class="panel" style="margin-top:8px">` +
     rows.map(r => `<div class="chk ${r.overall ? "overall" : ""}"><div class="hd2"><b>${esc(r.comp)} ${r.review ? `<span class="chip amber">Review</span>` : ""}${r.n < C.min_games ? `<span class="chip grey">Few games</span>` : ""}</b><span>${r.n} games</span></div>
-      <div class="g4">${Object.entries(L).map(([k, l]) => { const m = r.m[k]; return `<div class="c ${m.off ? "off" : ""}"><i>${l}</i><small>${m.f.toFixed(0)} → </small><b>${m.a.toFixed(0)}</b></div>`; }).join("")}</div></div>`).join("") + `</div>`;
+      <div class="g4">${Object.entries(L).map(([k, l]) => { const m = r.m[k]; return m ? `<div class="c ${m.off ? "off" : ""}"><i>${l}</i><small>${m.f.toFixed(0)} → </small><b>${m.a.toFixed(0)}</b></div>` : `<div class="c"><i>${l}</i><small>new</small></div>`; }).join("")}</div></div>`).join("") + `</div>`;
   return h;
 }
 async function loadMonth(m){
@@ -562,7 +562,7 @@ async function resRows(){
   const mini = (k, v, g) => {
     if (!v.listed) return k === "goals" ? `<span class="mini"><i>EG</i>short</span>` : "";
     if (!v.pick) return `<span class="mini" style="color:${hue(v.score)}"><i>${SHORT[k]}</i>${Math.round(v.score)}</span>`;
-    const ok = g.r && (k === "goals" ? g.r[0] + g.r[1] > 0 : k === "btts" ? g.r[0] > 0 && g.r[1] > 0 :
+    const ok = g.r && (k === "goals" ? g.r[0] + g.r[1] > 0 : k === "btts" ? (g.o25 ? g.r[0] + g.r[1] >= 3 : g.r[0] > 0 && g.r[1] > 0) :
       (k === "misses") !== (v.team === "home" ? g.r[0] > g.r[1] : g.r[1] > g.r[0]));
     return `<span class="mini pk" style="color:${hue(v.score)}"><i>${SHORT[k]}</i>${Math.round(v.score)}${!g.r ? "" : ok ? `<span class="ok">✓</span>` : `<span class="no">✕</span>`}</span>`;
   };
@@ -632,7 +632,7 @@ function howView(){
     <h3>The score</h3>Every pick gets a score from 1 to 100 for how unlikely it is to go wrong, on its own section's scale. It isn't a percentage. A game becomes a pick at its section's minimum score: ${D.pass.goals[0]} for Easy Goals and Misses, ${D.pass.btts[0]} for Raining Goals, ${D.pass.ballon[0]} for Ballon d'Or (internationals a little lower while their results build up). Every game over the mark is a pick, however many that is, and lists are never padded. Next best shows the games just under it.
     <h3>Easy Goals</h3>Goes wrong on a 0-0. A game 97% or more likely to have a goal scores 100; ties at 100 are ranked by the actual chance.
     <h3>Misses and Ballon d'Or</h3>A game goes on only one of the two. Ballon d'Or takes the favourite in any game that reaches its pass mark (50 is an 80% chance to win, 65 about 84%, 90 about 88.5%). Every other game can go in Misses, including strong favourites that just missed Ballon d'Or, where a 3/1 underdog scores about 50 and a 25/1 underdog 100.
-    <h3>Raining Goals</h3>Goes wrong if either team fails to score.
+    <h3>Raining Goals</h3>Over 2.5 goals: goes wrong if the game has two goals or fewer. A score of 65 is about a 69% chance of three or more goals; 100 is 80%. Until 30 November 2026 this section was both teams to score; those picks stay in Record, labelled, but aren't counted.
     <h3>Team strength</h3>Attack and defence ratings come from every result, adjusted for the opponent and the league, and update every morning. Recent form counts a little extra. National teams use three years of internationals.
     <h3>Learning from results</h3>Every prediction is stored and checked against what happened. Each morning, settings are nudged where the evidence shows the forecasts are off, separately for clubs and internationals. Changes are listed on the Coverage screen.
     <h3>Updates</h3>The list is made at 6:15 each morning. It scores today's games and tomorrow's, and every game over its section's pass mark is a pick; the app shows today's, with games that have kicked off moved to the bottom, and switches to tomorrow's at 23:50 (they're refreshed again at 6:15). At about 6 pm a short update marks postponed games and adds the results so far; it never changes picks or scores.
@@ -712,7 +712,7 @@ setInterval(() => { if (!page || page === "all") { const y = window.scrollY; ren
 (async function start(){
   [D, COV, REC, RIDX] = await Promise.all([getJSON("today.json"), getJSON("coverage.json"), getJSON("record.json"), getJSON("results/index.json")]);
   if (REC) for (const d of REC.days) d.picks = d.picks.map(p => ({ts: p.t, h: p.h, a: p.a, comp: p.c, section: p.k, team: p.tm,
-    score: p.s, rank: p.rk, result: p.r, res: p.res, v1: p.v1}));
+    score: p.s, rank: p.rk, result: p.r, res: p.res, v1: p.v1, bt: p.bt}));
   banners();
   render();
 })();

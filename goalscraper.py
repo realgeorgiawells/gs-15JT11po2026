@@ -616,7 +616,7 @@ def match_probs(lh, la, rho, maxg=10):
     """Dixon-Coles style matrix: rho < 0 adds a little weight to 0-0 and 1-1 (draws), which plain Poisson undercounts."""
     ph = [poisson_pmf(i, lh) for i in range(maxg)]
     pa = [poisson_pmf(j, la) for j in range(maxg)]
-    H = D = A = tot = p00 = h0 = a0 = 0.0
+    H = D = A = tot = p00 = h0 = a0 = o25 = 0.0
     for i in range(maxg):
         for j in range(maxg):
             p = ph[i] * pa[j]
@@ -641,8 +641,10 @@ def match_probs(lh, la, rho, maxg=10):
                 a0 += p
             if i == 0 and j == 0:
                 p00 = p
+            if i + j >= 3:
+                o25 += p
     return {"w": H / tot, "d": D / tot, "l": A / tot, "p00": p00 / tot,
-            "hs": 1 - h0 / tot, "as": 1 - a0 / tot, "btts": (1 - h0 / tot - a0 / tot + p00 / tot)}
+            "hs": 1 - h0 / tot, "as": 1 - a0 / tot, "btts": (1 - h0 / tot - a0 / tot + p00 / tot), "o25": o25 / tot}
 
 
 def calibrated(lh, la, group, ms):
@@ -659,6 +661,7 @@ def calibrated(lh, la, group, ms):
     p = match_probs(lh2, la2, ms["rho"][group])
     p["p00"] = sigmoid(logit(p["p00"]) + ms["z00"][group])
     p["btts"] = sigmoid(logit(p["btts"]) + ms["btts"][group])
+    p["o25"] = sigmoid(logit(min(max(p["o25"], 1e-6), 1 - 1e-6)) + ms.get("o25", {}).get(group, 0.0))
     return p
 
 
@@ -713,15 +716,15 @@ def section_scores(p, S):
     out["misses"] = {"listed": not m.get("longest_price") or pd >= 1 / (m["longest_price"] + 1), "team": dog, "p": 1 - pd,
                      "score": sc(pd, "misses")}
     t = sec["btts"]
-    out["btts"] = {"listed": True, "score": sc(1 - p["btts"], "btts"), "p": p["btts"]}
+    out["btts"] = {"listed": True, "score": sc(1 - p["o25"], "btts"), "p": p["o25"]}     # Raining Goals: over 2.5 goals
     return out
 
 
-def pick_won(section, team, gh, ga):
+def pick_won(section, team, gh, ga, over25=True):
     if section == "goals":
         return gh + ga >= 1
-    if section == "btts":
-        return gh > 0 and ga > 0
+    if section == "btts":          # Raining Goals: over 2.5 goals (both teams to score for picks before 30 Nov 2026)
+        return gh + ga >= 3 if over25 else (gh > 0 and ga > 0)
     won = gh > ga if team == "home" else ga > gh
     return won if section == "ballon" else not won
 
@@ -816,7 +819,7 @@ class PredLog:
 # Model state: what the daily self-adjustment has learned (data/model_state.json)
 # ----------------------------------------------------------------------------------------------
 LIMITS = {"rho": (-0.20, 0.05, 0.01), "fav": (-0.15, 0.15, 0.01), "z00": (-0.60, 0.60, 0.04), "btts": (-0.50, 0.50, 0.04),
-          "spread": (0.40, 1.00, 0.05)}
+          "spread": (0.40, 1.00, 0.05), "o25": (-0.50, 0.50, 0.04)}
 SPREAD_START = {"club": 0.70, "intl": 0.75}       # fitted on the first 1,100 settled games (30 Nov 2026)
 MIN_GAMES = {"club": 400, "intl": 150}
 
@@ -868,6 +871,8 @@ class Calibrator:
                 q = p["w"] if gh > ga else p["d"] if gh == ga else p["l"]
             elif param == "z00":
                 q = p["p00"] if gh + ga == 0 else 1 - p["p00"]
+            elif param == "o25":
+                q = p["o25"] if gh + ga >= 3 else 1 - p["o25"]
             else:
                 q = p["btts"] if (gh > 0 and ga > 0) else 1 - p["btts"]
             tot -= w * math.log(max(q, 1e-9))
@@ -883,7 +888,8 @@ class Calibrator:
             ws = [(0.5 ** (max(0, self.ref_ts - e["ts"]) / 86400 / 120), e["r"][0] + e["r"][1]) for e in rows]
             self.ms.setdefault("mu", {})[group] = round(sum(w * g for w, g in ws) / (2 * sum(w for w, _ in ws)), 3)
             self.ms.setdefault("spread", dict(SPREAD_START))
-            for param in ("spread", "rho", "fav", "z00", "btts"):
+            self.ms.setdefault("o25", {"club": 0.0, "intl": 0.0})
+            for param in ("spread", "rho", "fav", "z00", "btts", "o25"):
                 lo, hi, step = LIMITS[param]
                 cur = self.ms[param][group]
                 cands = {v: self.loss(rows, param, group, v) for v in (max(lo, cur - step), cur, min(hi, cur + step))}
@@ -896,6 +902,7 @@ class Calibrator:
                             "fav": ("favourites' strength", "favourites did better than forecast", "favourites did worse than forecast"),
                             "z00": ("0-0 allowance", "0-0s ran above forecast", "0-0s ran below forecast"),
                             "btts": ("both-score allowance", "both teams scored more than forecast", "both teams scored less than forecast"),
+                            "o25": ("over-2.5 allowance", "3+ goals happened more than forecast", "3+ goals happened less than forecast"),
                             "spread": ("pull towards an average game", "high- and low-scoring forecasts were too extreme", "forecasts were too cautious")}[param]
                     self.note(f"{who}: {what[0]} {'raised' if more else 'lowered'} slightly "
                               f"({what[1] if more else what[2]}, {len(rows)} games).")
@@ -905,7 +912,8 @@ CHECK_DAYS, CHECK_MIN_GAMES, CHECK_Z = 180, 30, 2.5
 CHECK_METRICS = (("p00", lambda p: p["p00"], lambda r: r[0] + r[1] == 0),
                  ("draw", lambda p: p["d"], lambda r: r[0] == r[1]),
                  ("home", lambda p: p["w"], lambda r: r[0] > r[1]),
-                 ("btts", lambda p: p["btts"], lambda r: r[0] > 0 and r[1] > 0))
+                 ("btts", lambda p: p["btts"], lambda r: r[0] > 0 and r[1] > 0),
+                 ("o25", lambda p: p.get("o25"), lambda r: r[0] + r[1] >= 3))
 
 
 def model_check(plog, ref_ts):
@@ -922,12 +930,16 @@ def model_check(plog, ref_ts):
     for (order, name), es in sorted(groups.items()):
         n, m = len(es), {}
         for key, fp, hit in CHECK_METRICS:
-            ps = [fp(e["p"]) for e in es]
-            f = sum(ps) / n
-            a = sum(1 for e in es if hit(e["r"])) / n
-            se = math.sqrt(sum(x * (1 - x) for x in ps)) / n
+            sub = [e for e in es if fp(e["p"]) is not None]
+            if not sub:
+                continue
+            k = len(sub)
+            ps = [fp(e["p"]) for e in sub]
+            f = sum(ps) / k
+            a = sum(1 for e in sub if hit(e["r"])) / k
+            se = math.sqrt(sum(x * (1 - x) for x in ps)) / k
             m[key] = {"f": round(f * 100, 1), "a": round(a * 100, 1),
-                      "off": n >= CHECK_MIN_GAMES and se > 0 and abs(a - f) > CHECK_Z * se}
+                      "off": k >= CHECK_MIN_GAMES and se > 0 and abs(a - f) > CHECK_Z * se}
         rows.append({"comp": name, "n": n, "overall": order == "1", "m": m, "review": any(v["off"] for v in m.values())})
     return {"days": CHECK_DAYS, "min_games": CHECK_MIN_GAMES, "rows": rows}
 
@@ -1444,7 +1456,7 @@ class Build:
                          "att": round(rating(aa, 0.6)), "def": round(rating(da, 0.6)), "ovr": round(rating(aa + da, 0.9))},
                 "xg_home": round(lh, 2), "xg_away": round(la, 2), "raw": [round(lh, 4), round(la, 4)],
                 "p00": round(p["p00"], 4), "pw_home": round(p["w"], 4), "pd": round(p["d"], 4), "pw_away": round(p["l"], 4),
-                "p_home_score": round(p["hs"], 4), "p_away_score": round(p["as"], 4), "p_btts": round(p["btts"], 4),
+                "p_home_score": round(p["hs"], 4), "p_away_score": round(p["as"], 4), "p_btts": round(p["btts"], 4), "p_over25": round(p["o25"], 4),
                 "tags": tags, "sec": sec,
             })
         return out
@@ -1595,9 +1607,9 @@ def rank_by_day(games, S, tz):
 def log_entry(p, result=None):
     return {"ts": p["ts"], "c": p["comp_no"], "cn": p["comp"], "i": p["intl"], "h": p["home"]["name"], "a": p["away"]["name"],
             "lh": p["raw"][0], "la": p["raw"][1], "lim": "limited_data" in p["tags"],
-            "p": {"p00": p["p00"], "w": p["pw_home"], "d": p["pd"], "l": p["pw_away"], "btts": p["p_btts"]},
+            "p": {"p00": p["p00"], "w": p["pw_home"], "d": p["pd"], "l": p["pw_away"], "btts": p["p_btts"], "o25": p["p_over25"]},
             "s": {k: [v["score"], v.get("rank"), bool(v.get("pick")), v.get("team")] for k, v in p["sec"].items()},
-            "r": result}
+            "r": result, "rg": "o25"}
 
 
 
@@ -1625,15 +1637,18 @@ def record_summary(plog, ref_ts, tz):
             if not pick or k not in secs:
                 continue
             r = e.get("r")
-            res = "pending" if r is None else "void" if r == "void" else ("won" if pick_won(k, team, r[0], r[1]) else "lost")
+            old_rg = k == "btts" and e.get("rg") != "o25"
+            res = "pending" if r is None else "void" if r == "void" else ("won" if pick_won(k, team, r[0], r[1], not old_rg) else "lost")
             day = datetime.fromtimestamp(e["ts"], tz).date().isoformat()
             row = {"t": e["ts"], "h": e["h"], "a": e["a"], "c": e["cn"], "k": k, "tm": team, "s": round(score, 1),
                    "rk": rank, "r": r if isinstance(r, list) else None, "res": res}
             if e.get("v1"):
                 row["v1"] = 1
+            if old_rg:
+                row["bt"] = 1
             days[day].append(row)
             S = secs[k]
-            if e.get("v1"):
+            if e.get("v1") or old_rg:
                 S["v1"] += 1
                 continue
             if res == "pending":
@@ -1687,6 +1702,8 @@ def build_results(archive, plog, build, store, tz, check, gen):
                 g["s"] = {k: [round(v[0], 1), v[1], 1 if v[2] else 0, v[3]] for k, v in e["s"].items()}
                 if e.get("v1"):
                     g["v1"] = 1
+                if e.get("rg") == "o25":
+                    g["o25"] = 1
             games.append(g)
             days.add(datetime.fromtimestamp(ts, tz).date().isoformat())
         games.sort(key=lambda g: -g["t"])

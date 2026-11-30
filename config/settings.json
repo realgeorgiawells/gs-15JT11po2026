@@ -32,10 +32,11 @@
    "min_score": 65
   },
   "btts": {
-   "fail_at_100": 0.18,
-   "fail_at_50": 0.4,
+   "fail_at_100": 0.2,
+   "fail_at_50": 0.38,
    "fail_at_1": 0.8,
-   "min_score": 65
+   "min_score": 65,
+   "_about": "Raining Goals: over 2.5 goals (3+ in the game). 100 = 80% chance, 50 = 62%."
   }
  },
  "starting_values": {
