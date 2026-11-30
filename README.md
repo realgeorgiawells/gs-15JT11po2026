@@ -13,12 +13,12 @@ morning.
 | Easy Goals | the game ends 0-0 | — |
 | Misses | the team wins | any game that isn't a Ballon d'Or pick |
 | Ballon d'Or | the team doesn't win | the favourite in any game |
-| Raining Goals | either team fails to score | — |
+| Raining Goals | the game has 2 goals or fewer (over 2.5 goals) | — |
 
 Each game gets a 1-100 score per section, on that section's own scale (set in `config/settings.json`). **Every game
 over its section's pass mark is a pick**, however many that is: 65 in every section (about a 95% chance of a goal in
-Easy Goals, an 83% chance of not winning in Misses, an 84% chance of winning in Ballon d'Or, a 66% chance of both
-scoring in Raining Goals). Picks are chosen per day; the app shows today's and switches to tomorrow's at 23:50. The
+Easy Goals, an 83% chance of not winning in Misses, an 84% chance of winning in Ballon d'Or, a 69% chance of 3+
+goals in Raining Goals). Picks are chosen per day; the app shows today's and switches to tomorrow's at 23:50. The
 Selected tab lists the picks from Easy Goals, Misses and Ballon d'Or in kickoff order.
 
 Old limits can be switched back on in `config/settings.json` if needed: `max_chance_of_goal` (Easy Goals "too
@@ -37,7 +37,7 @@ linked to the club's league id, so its league results count in every competition
 - **Menu (≡):** All games, By competition, Record, Coverage, How it works.
 - **Record:** a tab per section (last 30 days and all time, by score, by competition, every settled pick by day)
   and **All results**: every stored result, with Goalscraper's scores for the games it rated, and the **model
-  check**: forecast against actual (0-0s, draws, home wins, both scoring) for each competition over 180 days,
+  check**: forecast against actual (0-0s, draws, home wins, 3+ goals) for each competition over 180 days,
   flagged for review when the gap is too big to be bad luck.
 - **Coverage:** the last run, requests used, the evening update, the international pass mark and every change the
   model has made to itself.
@@ -49,7 +49,7 @@ linked to the club's league id, so its league results count in every competition
 2. Recent form adds a little on top. Win, draw and loss chances use a draw correction.
 3. Every prediction is saved in `data/log/` (one file per month) and settled with the result.
 4. Each morning the model checks itself against those results and nudges, within limits: draw correction, favourite
-   strength, 0-0 and both-score allowances (clubs and internationals separately), form weight, how fast old games fade,
+   strength, 0-0, both-score and over-2.5 allowances, the pull towards an average game (clubs and internationals separately), form weight, how fast old games fade,
    and league strengths. What it has learned is in `data/model_state.json`.
 
 ## What's in here

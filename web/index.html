@@ -306,7 +306,7 @@ function details(g, key){
     goals: `Chance of 0-0 <b>${pct(g.p00, 1)}</b>`,
     misses: `${esc(teamOf(g, "misses"))} to lose or draw <b>${pct(g.sec.misses.p, 1)}</b> · model price for them to win about <b>${odds(1 - g.sec.misses.p)}</b>`,
     ballon: `${esc(teamOf(g, "ballon"))} to win <b>${pct(g.sec.ballon.p, 1)}</b> · model price about <b>${odds(g.sec.ballon.p)}</b>`,
-    btts: `3+ goals <b>${pct(g.p_over25, 1)}</b> · both teams score ${pct(g.p_btts)} (${esc(g.home.name)} ${pct(g.p_home_score)}, ${esc(g.away.name)} ${pct(g.p_away_score)})`,
+    btts: `Chance of 3+ goals <b>${pct(g.p_over25, 1)}</b> · model price about <b>${odds(g.p_over25)}</b>`,
   }[key] || "";
   return `<div class="det ${OPEN.has(key + "-" + g.fid) ? "open" : ""}" data-det="${key}-${g.fid}">
     ${allScores(g)}
