@@ -2000,6 +2000,9 @@ def main(argv=None):
         if datetime.fromtimestamp(g["ts"], tz).date().isoformat() >= first_day:
             g["_carry"] = True
             carry.append(g)
+    for g in carry:                      # lists made before Raining Goals became over 2.5
+        if "p_over25" not in g and g.get("xg_home") is not None:
+            g["p_over25"] = round(match_probs(g["xg_home"], g["xg_away"], 0.0)["o25"], 4)
     rank_by_day(preds + carry, settings, tz)
     for g in carry:
         g.pop("_carry", None)
