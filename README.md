@@ -16,9 +16,9 @@ morning.
 | Raining Goals | the game has 2 goals or fewer (over 2.5 goals) | — |
 
 Each game gets a 1-100 score per section, on that section's own scale (set in `config/settings.json`). **Every game
-over its section's pass mark is a pick**, however many that is: 65 in every section (about a 95% chance of a goal in
-Easy Goals, an 83% chance of not winning in Misses, an 84% chance of winning in Ballon d'Or, a 69% chance of 3+
-goals in Raining Goals). Picks are chosen per day; the app shows today's and switches to tomorrow's at 23:50. The
+over its section's pass mark is a pick**, however many that is: Easy Goals 66 (about a 95% chance of a goal), Misses 64
+(about an 85% chance of not winning), Ballon d'Or 65 (about an 84% chance of winning) and Raining Goals 65 (about
+a 69% chance of 3+ goals). Picks are chosen per day; the app shows today's and switches to tomorrow's at 23:50. The
 Selected tab lists the picks from Easy Goals, Misses and Ballon d'Or in kickoff order.
 
 Old limits can be switched back on in `config/settings.json` if needed: `max_chance_of_goal` (Easy Goals "too
