@@ -221,6 +221,7 @@ nav button.on::before{content:"";position:absolute;top:0;left:25%;right:25%;heig
 .sg .c small{display:block;font-size:11.5px;color:var(--mute);line-height:1.35}
 .sg .c{cursor:pointer;position:relative}
 .sg .c.sel{box-shadow:0 0 0 2px var(--gold-hi)}
+.sg .c.sel i{padding-right:40px}
 .sg .c.sel:after{content:"WHY ▾";position:absolute;right:8px;top:7px;font:700 8.5px/1 var(--engraved);letter-spacing:1px;color:var(--gold-hi)}
 .wy{margin:0 0 14px}
 .wy h4{margin:12px 0 6px;font:700 10.5px/1 var(--engraved);letter-spacing:2px;color:var(--gold)}
@@ -348,7 +349,7 @@ function chips(g, key){
   return o.join("");
 }
 function teamsLine(g, key){
-  const pk = key === "misses" || key === "ballon" ? g.sec[key].team : null;
+  const pk = key === "misses" || key === "ballon" ? g.sec[key].team : XSEC[key] ? XSEC[key].side : null;
   const n = side => `<span class="${pk === side ? "pk" : ""}">${esc(g[side].name)}</span>`;
   return `${n("home")}<span class="v">v</span>${n("away")}`;
 }
@@ -368,7 +369,7 @@ function details(g, key){
     ballon: `${esc(teamOf(g, "ballon"))} to win <b>${pct(g.sec.ballon.p, 1)}</b> · model price about <b>${odds(g.sec.ballon.p)}</b>`,
     btts: `Chance of 3+ goals <b>${pct(g.p_over25, 1)}</b> · model price about <b>${odds(g.p_over25)}</b>`,
   }[key] || "";
-  const wk = WHY[g.fid] || (SEC[key] ? key : ["goals", "ballon", "misses", "btts"].find(k => g.sec[k].pick) || "goals");
+  const wk = WHY[g.fid] || (SEC[key] || XSEC[key] ? key : ["goals", "ballon", "misses", "btts"].find(k => g.sec[k].pick) || "goals");
   return `<div class="det ${OPEN.has(key + "-" + g.fid) ? "open" : ""}" data-det="${key}-${g.fid}">
     ${allScores(g, wk)}${whyPanel(g, wk)}
     <div class="wdl"><span style="width:${g.pw_home * 100}%"></span><span style="width:${g.pd * 100}%"></span><span style="width:${g.pw_away * 100}%"></span></div>
@@ -387,14 +388,19 @@ function allScores(g, sel){
     return `<div class="c ${s.pick ? "on" : ""} ${k === sel ? "sel" : ""}" data-why="${k}|${g.fid}"><i>${SECNAME[k]}</i><b style="color:${blocked ? "var(--mute)" : hue(s.score)}">${blocked ? "–" : s.score.toFixed(1)}</b>
       <small>${what} ${pct(p, 1)}</small><small>${status}</small></div>`;
   };
-  return `<div class="sg">${tile("goals", "Goal", 1 - g.p00)}${tile("misses", esc(teamOf(g, "misses")) + " not to win", g.sec.misses.p)}${tile("ballon", esc(teamOf(g, "ballon")) + " to win", g.sec.ballon.p)}${tile("btts", "3+ goals", g.p_over25)}</div>`;
+  const xt = k => { const v = catScore(g, k);
+    return `<div class="c ${k === sel ? "sel" : ""}" data-why="${k}|${g.fid}"><i>${XSEC[k].name}</i><b style="color:${hue(v)}">${v.toFixed(1)}</b>
+      <small>${esc(g[XSEC[k].side].name)} to score ${pct(XSEC[k].p(g), 1)}</small><small>No pass mark</small></div>`; };
+  return `<div class="sg">${tile("goals", "Goal", 1 - g.p00)}${tile("misses", esc(teamOf(g, "misses")) + " not to win", g.sec.misses.p)}${tile("ballon", esc(teamOf(g, "ballon")) + " to win", g.sec.ballon.p)}${tile("btts", "3+ goals", g.p_over25)}${page === "comps" ? xt("hs") + xt("as") : ""}</div>`;
 }
 /* tap a score tile: what's behind it */
 const WHY = {};
 function whyPanel(g, key){
   const w = g.why;
   if (!w) return "";
-  const s = g.sec[key], i = g.intl ? 1 : 0, mark = passOf(key)[i], need = (D.need || {})[key] ? D.need[key][i] : null;
+  const X = XSEC[key];
+  const s = X ? {score: catScore(g, key), p: X.p(g), team: X.side, rank: 0} : g.sec[key];
+  const i = g.intl ? 1 : 0, mark = X ? 0 : passOf(key)[i], need = !X && (D.need || {})[key] ? D.need[key][i] : null;
   const fav = s.team ? g[s.team].name : "", oth = s.team ? g[s.team === "home" ? "away" : "home"].name : "";
   const blocked = key === "misses" && s.rank == null && g.sec.ballon.pick;
   const what = {
@@ -402,6 +408,8 @@ function whyPanel(g, key){
     misses: `${esc(fav)} not to win: <b>${pct(s.p, 1)}</b> (${esc(fav)} win ${pct(1 - s.p, 1)}).`,
     ballon: `${esc(fav)} to win: <b>${pct(s.p, 1)}</b> (draw ${pct(g.pd, 1)}, ${esc(oth)} ${pct(s.team === "home" ? g.pw_away : g.pw_home, 1)}).`,
     btts: `Chance of 3 or more goals: <b>${pct(s.p, 1)}</b>.`,
+    hs: `${esc(g.home.name)} to score at least once: <b>${pct(s.p, 1)}</b> (expected goals ${(w.h.slice(1).reduce((a, x) => a * (1 + x / 100), w.h[0])).toFixed(2)}). Not a pick section, so there's no pass mark.`,
+    as: `${esc(g.away.name)} to score at least once: <b>${pct(s.p, 1)}</b> (expected goals ${(w.a.slice(1).reduce((a, x) => a * (1 + x / 100), w.a[0])).toFixed(2)}). Not a pick section, so there's no pass mark.`,
   }[key];
   const gap = s.score - mark;
   const verdict = blocked ? "Not available here: this game is a Ballon d'Or pick, so it can't also be in Misses."
@@ -426,13 +434,20 @@ function whyPanel(g, key){
       ${row(isFav ? "Favourite boost" : "Underdog cut", "", v[6])}</div>`;
   };
   const notes = [`Ratings built on ${g.home.games} and ${g.away.games} games in the last year, older ones counting less`];
-  if (w.ls != null) notes.push(`${esc(g.comp)} strength: ${w.ls} of 100 (Premier League 100)`);
-  if (g.intl) notes.push(`International: pass mark ${mark} instead of ${passOf(key)[0]}`);
+  if (w.ls != null) notes.push(`${esc(g.comp)} strength: ${w.ls} (the Premier League starts at 100; strengths move with results)`);
+  if (g.intl && !X) notes.push(`International: pass mark ${mark} instead of ${passOf(key)[0]}`);
   if (g.tags.includes("limited_data")) notes.push("Limited data: few results for at least one team, so every score is trimmed");
-  if (w.np && Math.abs(w.np[key] - s.score) >= 0.5) notes.push(`Without the pull to average this would score ${w.np[key].toFixed(1)}`);
+  if (!X && w.np && Math.abs(w.np[key] - s.score) >= 0.5) notes.push(`Without the pull to average this would score ${w.np[key].toFixed(1)}`);
   return `<div class="wy"><h4>WHY ${blocked ? "NOT IN MISSES" : s.score.toFixed(1)}</h4><div class="vd">${what} ${verdict}${blocked ? "" : meter}</div>
     <h4>EXPECTED GOALS</h4>${card(g.home, g.away, w.h, true)}${card(g.away, g.home, w.a, false)}
     <h4>ALSO WORTH KNOWING</h4><ul>${notes.map(n => `<li>${n}</li>`).join("")}</ul></div>`;
+}
+function xRow(g, key){
+  const v = catScore(g, key), dl = gameDay(g) === today() ? "TODAY" : dayFmt(gameDay(g), {weekday: "short"}).toUpperCase();
+  return `<div class="row" data-open="${key}-${g.fid}">
+    <div class="sc" style="color:${hue(v)}">${v.toFixed(1)}<small>${dl}</small></div>
+    <div class="mid"><div class="teams">${teamsLine(g, key)}</div><div class="sub">${subLine(g, key)}</div></div>
+    <div class="kf"><b>${pct(XSEC[key].p(g), 0)}</b><i>to score</i></div></div>${details(g, key)}`;
 }
 function pickRow(g, key){
   const s = g.sec[key], [v, l] = SEC[key].fig(g);
@@ -534,18 +549,26 @@ function selectedView(){
   return h;
 }
 /* ---------- by competition: best 5 Easy Goals and best 3 Raining Goals in each competition, next 3 days ---------- */
-let compSel = "";
+let compSel = "", compSort = "";
 function compsView(){
   const last = [today(), ...comingDays()].pop();
   const games = D.games.filter(g => gameDay(g) >= today() && gameDay(g) <= last && !kicked(g));
   const comps = [...new Set(games.map(g => g.comp))].sort();
   if (compSel && !comps.includes(compSel)) compSel = "";
   let h = BACK + `<div class="sh"><h2>By competition</h2><p>The best 5 Easy Goals and best 3 Raining Goals games in each competition over the next 3 days, whether or not they made the main lists.</p></div>
-    <div class="controls">    <select id="ccomp"><option value="">All ${comps.length} competitions</option>${comps.map(c => `<option ${c === compSel ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>`;
+    <div class="controls">    <select id="ccomp"><option value="">All ${comps.length} competitions</option>${comps.map(c => `<option ${c === compSel ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+    <select id="csort">${[["", "Best 5 Easy Goals + 3 Raining Goals"], ["goals", "Sort: Easy Goals"], ["btts", "Sort: Raining Goals"], ["misses", "Sort: Misses"], ["ballon", "Sort: Ballon d'Or"], ["hs", "Sort: Home to score"], ["as", "Sort: Away to score"]].map(([v, l]) => `<option value="${v}" ${v === compSort ? "selected" : ""}>${l}</option>`).join("")}</select></div>`;
   const list = compSel ? [compSel] : comps;
   if (!list.length) return h + `<div class="empty"><b>NO GAMES</b>Nothing coming up in the next 3 days.</div>`;
   for (const c of list) {
     const cg = games.filter(g => g.comp === c);
+    if (compSort) {
+      const ok = g => compSort === "goals" ? g.sec.goals.listed : compSort === "misses" ? g.sec.misses.rank != null : true;
+      const sl = cg.filter(ok).sort((a, b) => catScore(b, compSort) - catScore(a, compSort));
+      h += `<div class="dayh"><b>${esc(c)}</b><span>${cg.length} game${cg.length === 1 ? "" : "s"}</span></div><div class="panel"><div class="gh">${XSEC[compSort] ? XSEC[compSort].name : SECNAME[compSort]}</div>`
+        + (sl.length ? sl.map(g => XSEC[compSort] ? xRow(g, compSort) : pickRow(g, compSort)).join("") : `<div class="log">No games here.</div>`) + `</div>`;
+      continue;
+    }
     const eg = cg.filter(g => g.sec.goals.listed).sort((a, b) => b.sec.goals.score - a.sec.goals.score).slice(0, 5);
     const rg = [...cg].sort((a, b) => b.sec.btts.score - a.sec.btts.score).slice(0, 3);
     h += `<div class="dayh"><b>${esc(c)}</b><span>${cg.length} game${cg.length === 1 ? "" : "s"}</span></div><div class="panel">`;
@@ -577,6 +600,15 @@ function allRows(){
       <div class="minis">${g.sec.goals.listed ? mini("EG", g.sec.goals.score) : `<span class="mini"><i>EG</i>short</span>`}${w ? mini(w[0], w[1]) : ""}${mini("RG", g.sec.btts.score)}</div></div></div>${details(g, "all")}`;
   }).join("");
 }
+/* two extra categories, only in By competition: each team to score. 1-100 on the same kind of scale as the
+   sections: 50 = 80% chance, 100 = 97% or more (no pass mark: they're not pick sections) */
+const XSEC = {hs: {name: "Home to score", side: "home", p: g => g.p_home_score}, as: {name: "Away to score", side: "away", p: g => g.p_away_score}};
+const xScore = p => {
+  const f = Math.max(1e-6, 1 - p), f100 = 0.03, f50 = 0.20, f1 = 0.60;
+  const v = f <= f50 ? 50 + 50 * Math.log(f50 / f) / Math.log(f50 / f100) : 50 - 49 * Math.log(f / f50) / Math.log(f1 / f50);
+  return Math.max(1, Math.min(100, v));
+};
+const catScore = (g, k) => XSEC[k] ? xScore(XSEC[k].p(g)) : g.sec[k].score;
 const SECNAME = {goals: "Easy Goals", misses: "Misses", ballon: "Ballon d'Or", btts: "Raining Goals"};
 const SHORT = {goals: "EG", misses: "MI", ballon: "BD", btts: "RG"};
 let compOpen = false, chkOpen = false, recTab = "goals", recDays = 7, resMine = true, resDate = "3", resComp = "", resQ = "";
@@ -764,7 +796,7 @@ function howView(){
     <h3>Results only</h3>Some competitions on OpenFootAPI only get results after the games are played, never the games beforehand. For most of them (Scotland, Portugal, Brazil, MLS and others) Goalscraper takes the upcoming games from TheSportsDB instead, matching both teams strictly; a game it can't match is skipped and listed under Notes on Coverage. Their picks settle when OpenFootAPI adds the results, which can take a few days. If OpenFootAPI starts listing a league's games itself (as it now does for Belgium), the TheSportsDB copies are dropped so nothing appears twice. Any others can't be scored: Coverage labels them "Results only" once 3 of their games have been played without being listed first, and the label goes as soon as OpenFootAPI lists their games in advance. Their results still feed the team ratings. Every Monday, Goalscraper also looks back 14 days for results that were added late.
     <h3>International pass mark</h3>Internationals have a pass mark 10 below each section's, because national teams play few games, which keeps their scores lower. The gap shrinks by 1 point for every 50 international games Goalscraper has predicted and settled, until internationals need the same mark as clubs, and it pauses while the model check flags internationals.
     <h3>Record</h3>Each section's tab shows its hit rate over the last 30 days and all time, how each score band and competition has done, and every settled pick by day. All results holds every result stored, with Goalscraper's scores for the games it rated, and the model check: forecast against actual for each competition, flagged when the gap is too big to be bad luck.
-    <h3>By competition</h3>In the menu: for each competition, the best 5 Easy Goals and best 3 Raining Goals games over the next 3 days (games not yet kicked off), ranked within that competition, whether or not they made the main lists. Each shows its day; games that are also section picks say PICK.
+    <h3>By competition</h3>In the menu: for each competition, the best 5 Easy Goals and best 3 Raining Goals games over the next 3 days (games not yet kicked off), ranked within that competition, whether or not they made the main lists. Each shows its day; games that are also section picks say PICK. You can also sort each competition's games by any section's score, or by two extra scores found only here: Home to score and Away to score (each team's chance of scoring at least once; 50 is an 80% chance, 100 is 97% or more; they have no pass mark and aren't picks). Tap a game there to see all six scores.
     <h3>Tap a game</h3>Tapping any game, in any list, shows its score in all four sections, the chance behind each, and whether it's a pick, plus the win/draw/loss chances and both teams' ratings.
     <h3>Switched off</h3>Some competitions are switched off (Ukraine, Wales, Northern Ireland): their results still help rate teams, but their games are never scored or picked.
     <h3>All games</h3>Each game shows its score in every section: EG = Easy Goals, BD = Ballon d'Or, MI = Misses, RG = Raining Goals.
@@ -833,6 +865,7 @@ document.addEventListener("input", e => { if (e.target.id === "q") allRows(); if
 document.addEventListener("change", e => { if (e.target.id === "fc" || e.target.id === "so") allRows();
   if (e.target.id === "dy") { allDay = e.target.value; allRows(); }
   if (e.target.id === "ccomp") { compSel = e.target.value; keepScroll(); }
+  if (e.target.id === "csort") { compSort = e.target.value; keepScroll(); }
   if (e.target.id === "rc") { resComp = e.target.value; keepScroll(); }
   if (e.target.id === "rd") { resDate = e.target.value; resRows(); } });
 function keepScroll(){ const y = window.scrollY; render(); window.scrollTo(0, y); }
