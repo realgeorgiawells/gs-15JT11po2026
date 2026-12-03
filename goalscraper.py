@@ -435,6 +435,57 @@ def match_team(name, pool, aliases):
     return None
 
 
+# ----------------------------------------------------------------------------------------------
+# OpenFootAPI feeds: since 30 Nov 2026 many games come through two feeds ("fmb" and "ls"), the "ls" copy often with
+# shorter team names and its own team ids (team_atl_madrid_es for team_atletico_madrid_es). Those ids are linked to
+# the main ones and the copies merged, keeping the main feed's copy.
+# ----------------------------------------------------------------------------------------------
+FEED_RANK = {"fmb": 0, "fd": 1, "olg": 2, "ls": 3}
+SECOND_FEEDS = ("ls",)
+TEAM_ABBR = {"utd": "united"}
+
+
+def feed_of(mid):
+    p = str(mid).split("_")
+    return p[1] if p[0] == "match" and len(p) > 2 else p[0]
+
+
+def name_tokens(name):
+    s = re.sub(r"\(.*?\)", " ", str(name or "")).replace("'", "").replace("’", "")
+    return [TEAM_ABBR.get(w, w) for w in norm(s).split() if w not in TEAM_FILLER]
+
+
+def abbrev_match(a, b, short_first=False):
+    """'Atl. Madrid' ~ 'Atletico Madrid', 'Hull' ~ 'Hull City', 'H. Beer Sheva' ~ 'Hapoel Be'er Sheva': every word of
+    the shorter name starts a word of the longer one, in order. short_first: a must be the shortened one, and either
+    its first word starts the other's or it has two words or more ('Bradford PA' is not 'Bradford', 'SE Dons' is
+    not 'Milton Keynes Dons')."""
+    ta, tb = name_tokens(a), name_tokens(b)
+    if not ta or not tb:
+        return False
+    if short_first:
+        if len(ta) > len(tb) or not (tb[0].startswith(ta[0]) or len(ta) >= 2):
+            return False
+        short, long_ = ta, tb
+    else:
+        short, long_ = sorted((ta, tb), key=len)
+    dotted = {norm(w) for w in str(a).split() + str(b).split() if w.endswith(".")}
+    fits = lambda w, lw: lw == w or (lw.startswith(w) and (len(w) <= 3 or w in dotted))
+    i = 0
+    for w in short:
+        while i < len(long_) and not fits(w, long_[i]):
+            i += 1
+        if i == len(long_):
+            return False
+        i += 1
+    return max(len(w) for w in short) >= 3
+
+
+def loose_match(a, b):
+    """Same game, same kickoff: a looser test is enough ('Al Taawon' ~ 'Al-Taawoun')."""
+    return abbrev_match(a, b) or SequenceMatcher(None, " ".join(name_tokens(a)), " ".join(name_tokens(b))).ratio() >= 0.7
+
+
 def tsdb_time(e):
     ts = e.get("strTimestamp")
     if ts:
@@ -509,6 +560,17 @@ class Archive:
         for m in self.dirty:
             save_json(self.folder / f"{m}.json", self.months[m])
         self.dirty = set()
+
+    def drop(self, dupes):
+        """Remove second-feed copies of games the archive also holds under the main feed's id ({id: kickoff})."""
+        n = 0
+        for mid, ts in dupes.items():
+            for m in {month_of(ts), month_of(ts - 86400), month_of(ts + 86400)}:
+                rows = self.load(m)
+                if rows.pop(mid, None) is not None:
+                    self.dirty.add(m)
+                    n += 1
+        return n
 
     def rebuild_store(self, store, keep_after_ts, longer_after_ts):
         """GitHub's cache was empty: refill the store from the archive (international results are kept longer)."""
@@ -796,6 +858,23 @@ class PredLog:
                     continue
                 self.dirty.add(month)
 
+    def merge_feed_dupes(self, dupes):
+        """A game predicted under both feeds' ids ({copy id: kept id}): keep one entry, under the kept id."""
+        n = 0
+        for month, m in list(self.months.items()):
+            for fid in [f for f in m if f in dupes]:
+                e = m.pop(fid)
+                self.dirty.add(month)
+                n += 1
+                km = self.load(self.month_of(e["ts"]))
+                kept = km.get(dupes[fid])
+                if kept is None:
+                    km[dupes[fid]] = e
+                elif kept.get("r") is None and e.get("r") is not None:
+                    kept["r"] = e["r"]
+                self.dirty.add(self.month_of(e["ts"]))
+        return n
+
     def mark_old_replays(self):
         """Earlier versions didn't mark replayed games. They're the ones never ranked (no rank in Raining Goals,
         where every real prediction has one)."""
@@ -982,6 +1061,11 @@ class Build:
         self.fixture_fixes = {}     # config/fixture_fixes.json: wrong dates in TheSportsDB, corrected by hand
         self.tsdb_used, self.tsdb_skipped, self.tsdb_leagues = Counter(), [], {}
         self.tsdb_dropped = set()   # TheSportsDB games that OpenFootAPI now lists itself (duplicates, removed)
+        self.feed_links = {}        # second-feed team id -> main team id (data/archive/team_links.json + config/team_links.json)
+        self.feed_links_manual = {}
+        self.feed_links_new = []    # learned this run, for the log
+        self.feed_dupes = {}        # second-feed copy of a game -> the kept copy's id
+        self.feed_dupes_ts = {}
         self.other = comp_doc["other_league_strength"]
         self.confed = comp_doc["confederation_strength"]
         self.nat_table_src = comp_doc.get("national_team_strength")
@@ -1176,6 +1260,8 @@ class Build:
                 cands = [c for c in cands if norm(teams[c][0]) == norm(rec[0])] or cands
             if len(cands) == 1:
                 alias[tid] = cands[0]
+        feed = {k: v for k, v in {**self.feed_links, **self.feed_links_manual}.items() if v and v != k}
+        alias = {**alias, **{k: alias.get(v, v) for k, v in feed.items()}}
         self.store.team_alias = alias
         n = 0
         for v in self.store.matches.values():
@@ -1184,6 +1270,108 @@ class Build:
                     v[i] = alias[v[i]]
                     n += 1
         return len(alias), n
+
+    def learn_feed_links(self):
+        """Team ids only the second feed uses: link each to the main feed's id for the same club. First from games
+        both feeds list (same competition, same kickoff, one team the same), then by name where only one club fits."""
+        M, T = self.store.matches, self.store.teams
+        name = lambda t: (T.get(t) or [t])[0] or t
+        main_ids, second_ids, comps_of = set(), set(), defaultdict(set)
+        by_comp = defaultdict(list)
+        for k, v in M.items():
+            f = feed_of(k)
+            if f == "tsdb":
+                continue
+            for t in (v[3], v[4]):
+                comps_of[t].add(v[0])
+            if f in SECOND_FEEDS:
+                second_ids.update((v[3], v[4]))
+            else:
+                main_ids.update((v[3], v[4]))
+                by_comp[v[0]].append(v)
+        blocked = {k for k, v in self.feed_links_manual.items() if not v}
+        only = second_ids - main_ids - set(self.feed_links) - blocked
+        if not only:
+            return 0
+        targets = defaultdict(set)
+        for k, v in M.items():
+            if feed_of(k) not in SECOND_FEEDS or not ({v[3], v[4]} & only):
+                continue
+            for w in by_comp.get(v[0], []):
+                if abs(w[2] - v[2]) > 3 * 3600:
+                    continue
+                same_h, same_a = v[3] == w[3], v[4] == w[4]
+                if same_h and not same_a:
+                    pairs = [(v[4], w[4])]
+                elif same_a and not same_h:
+                    pairs = [(v[3], w[3])]
+                elif not same_h and not same_a and loose_match(name(v[3]), name(w[3])) and loose_match(name(v[4]), name(w[4])):
+                    pairs = [(v[3], w[3]), (v[4], w[4])]
+                else:
+                    pairs = []
+                for x, y in pairs:
+                    if x in only and y in main_ids:
+                        targets[x].add((y, "same game"))
+        by_suffix = defaultdict(list)
+        for t in main_ids - second_ids:
+            by_suffix[t.rsplit("_", 1)[-1]].append(t)
+        for x in only:
+            if targets.get(x):
+                continue
+            c = [y for y in by_suffix.get(x.rsplit("_", 1)[-1], []) if abbrev_match(name(x), name(y), short_first=True)]
+            if len(c) > 1:
+                c = [y for y in c if comps_of[y] & comps_of[x]]
+            if len(c) == 1:
+                targets[x].add((c[0], "name"))
+        picked = {x: next(iter(s)) for x, s in targets.items() if len({y for y, _ in s}) == 1}
+        hits = Counter(y for y, _ in picked.values())
+        n = 0
+        for x, (y, how) in sorted(picked.items()):
+            if hits[y] == 1 and y not in self.feed_links:
+                self.feed_links[x] = y
+                self.feed_links_new.append((x, y, f"{name(x)} = {name(y)}", how))
+                n += 1
+        if n:
+            self.link_continental()
+        return n
+
+    def merge_feed_dupes(self):
+        """The same game from two feeds (same competition and teams, within 36 hours): keep the main feed's copy,
+        with the score from whichever copy has it."""
+        M = self.store.matches
+        groups = defaultdict(list)
+        for k, v in M.items():
+            if feed_of(k) != "tsdb":
+                groups[(v[0], v[3], v[4])].append(k)
+        n = 0
+        for ks in groups.values():
+            if len(ks) < 2:
+                continue
+            ks.sort(key=lambda k: M[k][2])
+            clusters = []
+            for k in ks:
+                if clusters and M[k][2] - M[clusters[-1][0]][2] <= 36 * 3600:
+                    clusters[-1].append(k)
+                else:
+                    clusters.append([k])
+            for cl in clusters:
+                if len(cl) < 2 or len({feed_of(k) for k in cl}) < 2:
+                    continue
+                cl.sort(key=lambda k: (FEED_RANK.get(feed_of(k), 9), k))
+                keep = M[cl[0]]
+                for k in cl[1:]:
+                    v = M.pop(k)
+                    if keep[7] not in FINAL_STATUSES and (v[7] in FINAL_STATUSES or v[7] == "postponed"):
+                        keep[5], keep[6], keep[7] = v[5], v[6], v[7]
+                    self.feed_dupes[k], self.feed_dupes_ts[k] = cl[0], v[2]
+                    n += 1
+        return n
+
+    def tidy_feeds(self):
+        learned = self.learn_feed_links()
+        merged = self.merge_feed_dupes()
+        if learned or merged:
+            self.log(f"  second feed: {learned} team ids linked, {merged} duplicate games merged")
 
     def pool_of(self, cid):
         no = self.of_to_no.get(cid)
@@ -1227,6 +1415,7 @@ class Build:
             d += timedelta(days=1)
         self.sweep(dates)
         self.store.last_sweep = today.isoformat()
+        self.tidy_feeds()
         self.add_tsdb_fixtures()
 
         # 2) the window
@@ -1778,6 +1967,23 @@ def gh_output(**kv):
                 fh.write(f"{k}={v}\n")
 
 
+def finish_feed_dupes(build, plog, archive):
+    """Second-feed copies merged this run: remove them from the archive and the prediction log, save new links."""
+    if build.feed_dupes:
+        n = plog.merge_feed_dupes(build.feed_dupes)
+        a = archive.drop(build.feed_dupes_ts)
+        archive.save()
+        print(f"  removed second-feed copies: {a} from the archive, {n} from the prediction log")
+    if build.feed_links_new:
+        f = archive.folder / "team_links.json"
+        links = load_json(f, {})
+        for x, y, names, how in build.feed_links_new:
+            links[x] = [y, names, how]
+            print(f"    linked {x} -> {y} ({names}, {how})")
+        save_json(f, dict(sorted(links.items())))
+        build.feed_links_new = []
+
+
 def run_evening(api, build, store, plog, archive, tz, state, now_local, first_archive, scheduled=True):
     """Evening update: fetch today's (and tomorrow's) games again, settle finished picks, mark postponed games.
     The morning's list, scores and rankings are left exactly as they were."""
@@ -1785,12 +1991,15 @@ def run_evening(api, build, store, plog, archive, tz, state, now_local, first_ar
     try:
         if store.comps:
             build.discover()
+        build.link_continental()
         d0 = build.ref.astimezone(timezone.utc).date()
         build.sweep([d0.isoformat(), (d0 + timedelta(days=1)).isoformat()])
     except BudgetExhausted:
         err = "Request limit reached, so the evening update was skipped."
     except (PlanBlocked, ApiError) as e:
         err = f"OpenFootAPI: {e}"[:200]
+    build.tidy_feeds()
+    finish_feed_dupes(build, plog, archive)
     before = sum(1 for _, e in plog.entries() if e.get("r") is not None)
     plog.settle(store, build.ref_ts)
     settled = sum(1 for _, e in plog.entries() if e.get("r") is not None) - before
@@ -1901,6 +2110,8 @@ def main(argv=None):
             build.tsdb = SportsDB(os.environ.get("THESPORTSDB_KEY") or tcfg.get("key", "123"), tcfg.get("seconds_between_requests", 3.0))
         build.tsdb_aliases = load_json(CONFIG / "team_aliases.json", {})
     build.fixture_fixes = {k: v for k, v in load_json(CONFIG / "fixture_fixes.json", {}).items() if not k.startswith("_")}
+    build.feed_links = {k: v[0] for k, v in load_json(archive.folder / "team_links.json", {}).items() if v}
+    build.feed_links_manual = {k: v for k, v in load_json(CONFIG / "team_links.json", {}).items() if not k.startswith("_")}
     if not store.matches and not first_archive:
         n = archive.rebuild_store(store, build.ref_ts - 500 * 86400, build.ref_ts - 1200 * 86400)
         print(f"  saved results were missing (GitHub's cache was empty): rebuilt {n} from the archive")
@@ -1967,6 +2178,7 @@ def main(argv=None):
         cov = load_json(DATA / "coverage.json", {})
         cov.update({"last_error": fatal, "last_error_at": gen})
         save_json(DATA / "coverage.json", cov)
+        finish_feed_dupes(build, plog, archive)
         plog.settle(store, build.ref_ts)
         plog.save()
         _, files = write_outputs(build, store, plog, archive, tz, gen, first_archive)
@@ -1978,6 +2190,7 @@ def main(argv=None):
 
     # ---- picks per day; games from the last list that have kicked off since are kept as they were ----
     old = load_json(DATA / "today.json", {}) or {}
+    finish_feed_dupes(build, plog, archive)
     for m in list(plog.months.values()):
         for fid in [f for f in m if f in build.tsdb_dropped and not isinstance(m[f].get("r"), list)]:
             m.pop(fid)
@@ -1995,7 +2208,7 @@ def main(argv=None):
     carry = []
     for g in old.get("games", []):
         if g["fid"] in new_ids or g["ts"] > build.ref_ts or "postponed" in g.get("tags", []) or g["fid"] in build.fixture_fixes \
-                or g["fid"] in build.tsdb_dropped or (g["fid"].startswith("tsdb_") and g["fid"] not in store.matches):
+                or g["fid"] in build.tsdb_dropped or g["fid"] in build.feed_dupes or (g["fid"].startswith("tsdb_") and g["fid"] not in store.matches):
             continue
         if datetime.fromtimestamp(g["ts"], tz).date().isoformat() >= first_day:
             g["_carry"] = True
