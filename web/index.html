@@ -219,6 +219,26 @@ nav button.on::before{content:"";position:absolute;top:0;left:25%;right:25%;heig
 .sg .c i{display:block;font:700 9px/1.2 var(--engraved);font-style:normal;letter-spacing:1px;color:var(--faint);text-transform:uppercase}
 .sg .c b{display:block;font-size:20px;font-weight:800;margin:2px 0}
 .sg .c small{display:block;font-size:11.5px;color:var(--mute);line-height:1.35}
+.sg .c{cursor:pointer;position:relative}
+.sg .c.sel{box-shadow:0 0 0 2px var(--gold-hi)}
+.sg .c.sel:after{content:"WHY ▾";position:absolute;right:8px;top:7px;font:700 8.5px/1 var(--engraved);letter-spacing:1px;color:var(--gold-hi)}
+.wy{margin:0 0 14px}
+.wy h4{margin:12px 0 6px;font:700 10.5px/1 var(--engraved);letter-spacing:2px;color:var(--gold)}
+.wy .vd{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 11px;font-size:13.5px;line-height:1.45}
+.wy .vd b{color:var(--gold-hi)}
+.wy .mt{height:8px;border-radius:5px;background:#23272e;position:relative;margin:9px 0 4px}
+.wy .mt i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:linear-gradient(90deg,#3d6b52,var(--green))}
+.wy .mt i.lo{background:linear-gradient(90deg,#5a3a3b,var(--red))}
+.wy .mt u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--gold-hi)}
+.wy .ml{display:flex;justify-content:space-between;font-size:10.5px;color:var(--faint)}
+.wy .xc{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin-bottom:6px}
+.wy .xh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}.wy .xh b{font-size:14px}.wy .xh span{font-size:18px;font-weight:800}
+.wy .r{display:grid;grid-template-columns:1fr 64px 50px;gap:7px;align-items:center;padding:5px 0;border-top:1px solid var(--line);font-size:12.5px}
+.wy .r em{font-style:normal;color:var(--faint);font-size:11px;display:block}
+.wy .br{height:6px;position:relative;background:#22262c;border-radius:4px}.wy .br:after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:#3a3f47}
+.wy .br i{position:absolute;top:0;bottom:0;border-radius:4px}.wy .br.p i{left:50%;background:var(--green)}.wy .br.n i{right:50%;background:var(--red)}
+.wy .pc{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.wy .pc.p{color:var(--green)}.wy .pc.n{color:var(--red)}.wy .pc.z{color:var(--mute)}
+.wy ul{margin:0;padding-left:17px;color:var(--mute);font-size:12.5px}.wy li{margin:2px 0}
 .sg .c .pk{display:inline;font-size:11.5px;color:var(--gold-hi);margin:0}
 </style>
 </head>
@@ -348,25 +368,71 @@ function details(g, key){
     ballon: `${esc(teamOf(g, "ballon"))} to win <b>${pct(g.sec.ballon.p, 1)}</b> · model price about <b>${odds(g.sec.ballon.p)}</b>`,
     btts: `Chance of 3+ goals <b>${pct(g.p_over25, 1)}</b> · model price about <b>${odds(g.p_over25)}</b>`,
   }[key] || "";
+  const wk = WHY[g.fid] || (SEC[key] ? key : ["goals", "ballon", "misses", "btts"].find(k => g.sec[k].pick) || "goals");
   return `<div class="det ${OPEN.has(key + "-" + g.fid) ? "open" : ""}" data-det="${key}-${g.fid}">
-    ${allScores(g)}
+    ${allScores(g, wk)}${whyPanel(g, wk)}
     <div class="wdl"><span style="width:${g.pw_home * 100}%"></span><span style="width:${g.pd * 100}%"></span><span style="width:${g.pw_away * 100}%"></span></div>
     <div class="wdlk"><span>${esc(g.home.name)} ${pct(g.pw_home)}</span><span>Draw ${pct(g.pd)}</span><span>${esc(g.away.name)} ${pct(g.pw_away)}</span></div>
     <div class="tr"><div class="n">${esc(g.home.name)}</div>${rates(g.home)}</div>
     <div class="tr"><div class="n">${esc(g.away.name)}</div>${rates(g.away)}</div>
-    <div class="dl">${extra}<br>Expected goals <b>${g.xg_home.toFixed(2)} – ${g.xg_away.toFixed(2)}</b> · ${esc(g.round)}${g.tags.includes("limited_data") ? "<br>Limited data: few results for at least one team, so the score is trimmed slightly." : ""}</div>
+    <div class="dl">${extra}<br>${esc(g.round)}${g.tags.includes("limited_data") ? "<br>Limited data: few results for at least one team, so the score is trimmed slightly." : ""}</div>
   </div>`;
 }
 /* the fixture's score in every section, shown when any game is tapped */
-function allScores(g){
+function allScores(g, sel){
   const tile = (k, what, p) => {
     const s = g.sec[k], mark = passOf(k)[g.intl ? 1 : 0];
     const blocked = k === "misses" && s.rank == null && g.sec.ballon.pick;
     const status = s.pick ? `<b class="pk">PICK${s.rank ? " #" + s.rank : ""}</b>` : blocked ? "On Ballon d'Or" : `Below ${mark}`;
-    return `<div class="c ${s.pick ? "on" : ""}"><i>${SECNAME[k]}</i><b style="color:${blocked ? "var(--mute)" : hue(s.score)}">${blocked ? "–" : s.score.toFixed(1)}</b>
+    return `<div class="c ${s.pick ? "on" : ""} ${k === sel ? "sel" : ""}" data-why="${k}|${g.fid}"><i>${SECNAME[k]}</i><b style="color:${blocked ? "var(--mute)" : hue(s.score)}">${blocked ? "–" : s.score.toFixed(1)}</b>
       <small>${what} ${pct(p, 1)}</small><small>${status}</small></div>`;
   };
   return `<div class="sg">${tile("goals", "Goal", 1 - g.p00)}${tile("misses", esc(teamOf(g, "misses")) + " not to win", g.sec.misses.p)}${tile("ballon", esc(teamOf(g, "ballon")) + " to win", g.sec.ballon.p)}${tile("btts", "3+ goals", g.p_over25)}</div>`;
+}
+/* tap a score tile: what's behind it */
+const WHY = {};
+function whyPanel(g, key){
+  const w = g.why;
+  if (!w) return "";
+  const s = g.sec[key], i = g.intl ? 1 : 0, mark = passOf(key)[i], need = (D.need || {})[key] ? D.need[key][i] : null;
+  const fav = s.team ? g[s.team].name : "", oth = s.team ? g[s.team === "home" ? "away" : "home"].name : "";
+  const blocked = key === "misses" && s.rank == null && g.sec.ballon.pick;
+  const what = {
+    goals: `Chance of at least one goal: <b>${pct(s.p, 1)}</b> (0-0 ${pct(g.p00, 1)}).`,
+    misses: `${esc(fav)} not to win: <b>${pct(s.p, 1)}</b> (${esc(fav)} win ${pct(1 - s.p, 1)}).`,
+    ballon: `${esc(fav)} to win: <b>${pct(s.p, 1)}</b> (draw ${pct(g.pd, 1)}, ${esc(oth)} ${pct(s.team === "home" ? g.pw_away : g.pw_home, 1)}).`,
+    btts: `Chance of 3 or more goals: <b>${pct(s.p, 1)}</b>.`,
+  }[key];
+  const gap = s.score - mark;
+  const verdict = blocked ? "Not available here: this game is a Ballon d'Or pick, so it can't also be in Misses."
+    : need == null ? "" : `Needs <b>${pct(need, 1)}</b> for a pick (a score of ${mark}), so ${gap >= 10 ? "it clears it comfortably" : gap >= 1.5 ? "it clears it" : gap >= 0 ? "it only just makes it" : `it falls short by ${(-gap).toFixed(1)} points`}.`;
+  const meter = need == null ? "" : `<div class="mt"><i class="${s.p >= need ? "" : "lo"}" style="width:${(s.p * 100).toFixed(1)}%"></i><u style="left:${(need * 100).toFixed(1)}%"></u></div><div class="ml"><span>0%</span><span>pass mark ${pct(need, 1)}</span><span>100%</span></div>`;
+  const desc = v => v >= 65 ? "strong" : v >= 55 ? "above average" : v > 45 ? "about average" : v > 35 ? "below average" : "weak";
+  const ddesc = v => v >= 65 ? "very solid" : v >= 55 ? "solid" : v > 45 ? "about average" : v > 35 ? "leaky" : "very leaky";
+  const row = (label, sub, x) => {
+    const l = Math.log(1 + x / 100), wd = Math.min(50, Math.abs(l) * 55), c = Math.abs(x) < 0.5 ? "z" : x > 0 ? "p" : "n";
+    return `<div class="r"><div>${label}${sub ? `<em>${sub}</em>` : ""}</div><div class="br ${x >= 0 ? "p" : "n"}"><i style="width:${wd.toFixed(1)}%"></i></div><div class="pc ${c}">${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(0)}%</div></div>`;
+  };
+  const card = (t, o, v, home) => {
+    const total = v.slice(1).reduce((a, x) => a * (1 + x / 100), v[0]);
+    const isFav = v[6] > 0;
+    return `<div class="xc"><div class="xh"><b>${esc(t.name)}</b><span>${total.toFixed(2)}</span></div>
+      <div class="r"><div>League average<em>goals per team per game</em></div><div></div><div class="pc z">${v[0].toFixed(2)}</div></div>
+      ${home ? row("Home advantage", "", v[1]) : ""}
+      ${row(`${esc(t.name)} attack`, `season-long: ${desc(t.att)}, ${t.att} of 100`, v[2])}
+      ${row("Recent form", "last few weeks, both sides", v[3])}
+      ${row(`${esc(o.name)} defence`, `${ddesc(o.def)}: ${o.def} of 100`, v[4])}
+      ${row("Pull to average", "keeps extremes in check", v[5])}
+      ${row(isFav ? "Favourite boost" : "Underdog cut", "", v[6])}</div>`;
+  };
+  const notes = [`Ratings built on ${g.home.games} and ${g.away.games} games in the last year, older ones counting less`];
+  if (w.ls != null) notes.push(`${esc(g.comp)} strength: ${w.ls} of 100 (Premier League 100)`);
+  if (g.intl) notes.push(`International: pass mark ${mark} instead of ${passOf(key)[0]}`);
+  if (g.tags.includes("limited_data")) notes.push("Limited data: few results for at least one team, so every score is trimmed");
+  if (w.np && Math.abs(w.np[key] - s.score) >= 0.5) notes.push(`Without the pull to average this would score ${w.np[key].toFixed(1)}`);
+  return `<div class="wy"><h4>WHY ${blocked ? "NOT IN MISSES" : s.score.toFixed(1)}</h4><div class="vd">${what} ${verdict}${blocked ? "" : meter}</div>
+    <h4>EXPECTED GOALS</h4>${card(g.home, g.away, w.h, true)}${card(g.away, g.home, w.a, false)}
+    <h4>ALSO WORTH KNOWING</h4><ul>${notes.map(n => `<li>${n}</li>`).join("")}</ul></div>`;
 }
 function pickRow(g, key){
   const s = g.sec[key], [v, l] = SEC[key].fig(g);
@@ -760,6 +826,7 @@ document.addEventListener("click", e => {
   const rm = e.target.closest("[data-rm]"); if (rm) { resMine = rm.dataset.rm === "1"; resComp = ""; keepScroll(); return; }
   const cv = e.target.closest("[data-cv]"); if (cv) { covProblems = cv.dataset.cv === "prob"; render(); return; }
   const nb = e.target.closest("[data-next]"); if (nb) { nextOpen[nb.dataset.next] = !nextOpen[nb.dataset.next]; render(); return; }
+  const wy = e.target.closest("[data-why]"); if (wy) { const [k, f] = wy.dataset.why.split("|"); WHY[f] = k; keepScroll(); return; }
   const r = e.target.closest("[data-open]");
   if (r) { const d = document.querySelector(`[data-det="${CSS.escape(r.dataset.open)}"]`);
     if (d) { d.classList.toggle("open"); d.classList.contains("open") ? OPEN.add(r.dataset.open) : OPEN.delete(r.dataset.open); } }

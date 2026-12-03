@@ -759,6 +759,20 @@ def scale_score(fail, at100, at50, at1, knot=40):
     return max(1.0, 1 + (knot - 1) * (math.log(at1) - math.log(f)) / (math.log(at1) - math.log(f_knot)))
 
 
+def chance_needed(S, key, mark):
+    """The chance of the pick coming off that a section's scale turns into a given score (e.g. Ballon d'Or 65 -> 0.667)."""
+    sec = S["sections"][key]
+    knot = min(S["min_score"], intl_pass_cfg(S)[0])
+    lo, hi = 1e-6, 1 - 1e-6           # chance of failing
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        if scale_score(mid, sec["fail_at_100"], sec["fail_at_50"], sec.get("fail_at_1", DEFAULT_AT1[key]), knot) >= mark:
+            lo = mid
+        else:
+            hi = mid
+    return 1 - lo
+
+
 def section_scores(p, S):
     """Returns {section: {...}} with listed / score / team / p for one game's probabilities."""
     sec = S["sections"]
@@ -1615,6 +1629,31 @@ class Build:
         aa, da = team(away)
         return math.exp(mu + hadv + ah - da), math.exp(mu + aa - dh), (ah, dh), (aa, da)
 
+    def explain(self, fit, home, away, neutral, group, lh, la, limited):
+        """What a game's expected goals are made of, as steps that multiply out to the final figure: league average,
+        home advantage, attack (season-long), recent form (both sides), the opponent's defence, then the pull towards
+        an average game and the favourite boost. Plus each section's score without the pull."""
+        wf, M = self.ms["form_weight"], self.S["model"]
+        L, Sh, pri, p0 = fit["long"], fit["short"], fit["pri"], (0.0, 0.0)
+        get = lambda D, k, t, i: D[k].get(t, pri.get(t, p0)[i])
+        mu = (1 - wf) * L["mu"] + wf * Sh["mu"]
+        hadv = 0 if neutral else (1 - wf) * L["home"] + wf * Sh["home"]
+        k, mc = self.ms.get("spread", {}).get(group, 1.0), self.ms.get("mu", {}).get(group, 1.4)
+        f = self.ms["fav"][group]
+        pc = lambda x: round((math.exp(x) - 1) * 100, 1)
+
+        def side(t, o, lam, adv, fav):
+            la_, sa, ld, sd = get(L, "att", t, 0), get(Sh, "att", t, 0), get(L, "def", o, 1), get(Sh, "def", o, 1)
+            pull = (k - 1) * math.log(lam / mc) if k != 1.0 and lam > 0 else 0.0
+            return [round(math.exp(mu), 2), pc(adv), pc(la_), pc(wf * ((sa - la_) - (sd - ld))), pc(-ld), pc(pull), pc(f if fav else -f)]
+        hf = lh >= la
+        why = {"h": side(home, away, lh, hadv, hf), "a": side(away, home, la, 0.0, not hf)}
+        ms1 = {**self.ms, "spread": {**self.ms.get("spread", {}), group: 1.0}}
+        sec1 = section_scores(calibrated(lh, la, group, ms1), self.S)
+        why["np"] = {key: round(max(1.0, min(100.0, v["score"] * (M["limited_data_score_factor"] if limited else 1))), 1)
+                     for key, v in sec1.items()}
+        return why
+
     # ---------------- predictions ----------------
     def predict(self, items, fit):
         S, M = self.S, self.S["model"]
@@ -1647,6 +1686,8 @@ class Build:
                 "p00": round(p["p00"], 4), "pw_home": round(p["w"], 4), "pd": round(p["d"], 4), "pw_away": round(p["l"], 4),
                 "p_home_score": round(p["hs"], 4), "p_away_score": round(p["as"], 4), "p_btts": round(p["btts"], 4), "p_over25": round(p["o25"], 4),
                 "tags": tags, "sec": sec,
+                "why": {**self.explain(fit, m["home"], m["away"], no in NEUTRAL_COMPS, group, lh, la, limited),
+                        "ls": None if fit["nat"] else round(self.league_strength(m["comp"]))},
             })
         return out
 
@@ -2308,6 +2349,7 @@ def main(argv=None):
         "app": "Goalscraper", "generated_utc": gen, "source": "OpenFootAPI", "plan": api.plan,
         "window_start_ts": build.ref_ts, "window_end_ts": build.end_ts, "timezone": settings["timezone"],
         "pass": {k: list(pass_marks(settings, k)) + [settings["sections"][k].get("min_score", settings["min_score"])] for k in SECTIONS},
+        "need": {k: [round(chance_needed(settings, k, m), 4) for m in pass_marks(settings, k)] for k in SECTIONS},
         "games": sorted(preds + carry, key=lambda p: p["ts"]), "new_competitions": new_names,
         "days": sorted({g["day"] for g in preds + carry}),
     }
