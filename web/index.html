@@ -437,7 +437,7 @@ function whyPanel(g, key){
 function pickRow(g, key){
   const s = g.sec[key], [v, l] = SEC[key].fig(g);
   return `<div class="row" data-open="${key}-${g.fid}">
-    <div class="sc" style="color:${hue(s.score)}">${s.score.toFixed(1)}<small>#${s.rank}${page === "comps" && s.pick ? `<br><b style="color:var(--gold-hi)">PICK</b>` : ""}</small>${mv(g, key)}</div>
+    <div class="sc" style="color:${hue(s.score)}">${s.score.toFixed(1)}<small>${page === "comps" ? (gameDay(g) === today() ? "TODAY" : dayFmt(gameDay(g), {weekday: "short"}).toUpperCase()) : "#" + s.rank}${page === "comps" && s.pick ? `<br><b style="color:var(--gold-hi)">PICK</b>` : ""}</small>${mv(g, key)}</div>
     <div class="mid"><div class="teams">${teamsLine(g, key)}</div><div class="sub">${subLine(g, key)}</div></div>
     <div class="kf"><b>${v}</b><i>${l}</i></div></div>${details(g, key)}`;
 }
@@ -533,19 +533,17 @@ function selectedView(){
   }
   return h;
 }
-/* ---------- by competition: best 5 Easy Goals and best 3 Raining Goals in each competition, per day ---------- */
-let compDay = null, compSel = "";
+/* ---------- by competition: best 5 Easy Goals and best 3 Raining Goals in each competition, next 3 days ---------- */
+let compSel = "";
 function compsView(){
-  if (!compDay || compDay < today()) compDay = today();
-  const days = [...new Set(D.games.map(gameDay))].sort().filter(d => d >= today());
-  const games = D.games.filter(g => gameDay(g) === compDay);
+  const last = [today(), ...comingDays()].pop();
+  const games = D.games.filter(g => gameDay(g) >= today() && gameDay(g) <= last && !kicked(g));
   const comps = [...new Set(games.map(g => g.comp))].sort();
   if (compSel && !comps.includes(compSel)) compSel = "";
-  let h = BACK + `<div class="sh"><h2>By competition</h2><p>The best 5 Easy Goals and best 3 Raining Goals games in each competition, whether or not they made the main lists.</p></div>
-    <div class="controls"><select id="cday">${days.map(d => `<option value="${d}" ${d === compDay ? "selected" : ""}>${d === today() ? "Today" : esc(new Intl.DateTimeFormat("en-IE", {timeZone: "UTC", weekday: "long", day: "numeric", month: "short"}).format(new Date(d + "T12:00:00Z")))}</option>`).join("")}</select>
-    <select id="ccomp"><option value="">All ${comps.length} competitions</option>${comps.map(c => `<option ${c === compSel ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>`;
+  let h = BACK + `<div class="sh"><h2>By competition</h2><p>The best 5 Easy Goals and best 3 Raining Goals games in each competition over the next 3 days, whether or not they made the main lists.</p></div>
+    <div class="controls">    <select id="ccomp"><option value="">All ${comps.length} competitions</option>${comps.map(c => `<option ${c === compSel ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>`;
   const list = compSel ? [compSel] : comps;
-  if (!list.length) return h + `<div class="empty"><b>NO GAMES</b>Nothing scored for this day.</div>`;
+  if (!list.length) return h + `<div class="empty"><b>NO GAMES</b>Nothing coming up in the next 3 days.</div>`;
   for (const c of list) {
     const cg = games.filter(g => g.comp === c);
     const eg = cg.filter(g => g.sec.goals.listed).sort((a, b) => b.sec.goals.score - a.sec.goals.score).slice(0, 5);
@@ -766,7 +764,7 @@ function howView(){
     <h3>Results only</h3>Some competitions on OpenFootAPI only get results after the games are played, never the games beforehand. For most of them (Scotland, Portugal, Brazil, MLS and others) Goalscraper takes the upcoming games from TheSportsDB instead, matching both teams strictly; a game it can't match is skipped and listed under Notes on Coverage. Their picks settle when OpenFootAPI adds the results, which can take a few days. If OpenFootAPI starts listing a league's games itself (as it now does for Belgium), the TheSportsDB copies are dropped so nothing appears twice. Any others can't be scored: Coverage labels them "Results only" once 3 of their games have been played without being listed first, and the label goes as soon as OpenFootAPI lists their games in advance. Their results still feed the team ratings. Every Monday, Goalscraper also looks back 14 days for results that were added late.
     <h3>International pass mark</h3>Internationals have a pass mark 10 below each section's, because national teams play few games, which keeps their scores lower. The gap shrinks by 1 point for every 50 international games Goalscraper has predicted and settled, until internationals need the same mark as clubs, and it pauses while the model check flags internationals.
     <h3>Record</h3>Each section's tab shows its hit rate over the last 30 days and all time, how each score band and competition has done, and every settled pick by day. All results holds every result stored, with Goalscraper's scores for the games it rated, and the model check: forecast against actual for each competition, flagged when the gap is too big to be bad luck.
-    <h3>By competition</h3>In the menu: for each competition, the best 5 Easy Goals and best 3 Raining Goals games of the day, ranked within that competition, whether or not they made the main lists. Games that are also section picks say PICK.
+    <h3>By competition</h3>In the menu: for each competition, the best 5 Easy Goals and best 3 Raining Goals games over the next 3 days (games not yet kicked off), ranked within that competition, whether or not they made the main lists. Each shows its day; games that are also section picks say PICK.
     <h3>Tap a game</h3>Tapping any game, in any list, shows its score in all four sections, the chance behind each, and whether it's a pick, plus the win/draw/loss chances and both teams' ratings.
     <h3>Switched off</h3>Some competitions are switched off (Ukraine, Wales, Northern Ireland): their results still help rate teams, but their games are never scored or picked.
     <h3>All games</h3>Each game shows its score in every section: EG = Easy Goals, BD = Ballon d'Or, MI = Misses, RG = Raining Goals.
@@ -834,7 +832,6 @@ document.addEventListener("click", e => {
 document.addEventListener("input", e => { if (e.target.id === "q") allRows(); if (e.target.id === "rq") { resQ = e.target.value; resRows(); } });
 document.addEventListener("change", e => { if (e.target.id === "fc" || e.target.id === "so") allRows();
   if (e.target.id === "dy") { allDay = e.target.value; allRows(); }
-  if (e.target.id === "cday") { compDay = e.target.value; keepScroll(); }
   if (e.target.id === "ccomp") { compSel = e.target.value; keepScroll(); }
   if (e.target.id === "rc") { resComp = e.target.value; keepScroll(); }
   if (e.target.id === "rd") { resDate = e.target.value; resRows(); } });
