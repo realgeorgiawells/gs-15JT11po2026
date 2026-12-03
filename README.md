@@ -31,6 +31,12 @@ grows, and pauses while the model check flags internationals for review.
 **Clubs in Europe:** OpenFootAPI gives clubs a separate id in European and other continental competitions; each is
 linked to the club's league id, so its league results count in every competition.
 
+**Two feeds:** since 30 November 2026 OpenFootAPI sends many games twice, through two feeds, the second ("ls")
+often with shorter names and its own team ids (Atl. Madrid, Manchester Utd). Each such id is linked to the main one,
+learned from games both feeds list at the same kickoff or from an unambiguous shortened name, and only one copy of
+each game is kept. Learned links are in `data/archive/team_links.json`; links made by hand (or `null` to stop one)
+go in `config/team_links.json`.
+
 ## The app
 
 - **Selected / Easy Goals / Misses / Ballon d'Or / Raining Goals** (bottom bar): today's picks, with the next best below.

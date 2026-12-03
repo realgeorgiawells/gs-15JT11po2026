@@ -1,0 +1,12 @@
+{
+  "_about": "Hand-made team links: an OpenFootAPI team id -> the id of the same club whose results should count. Use null to stop an automatic link. Automatic links are in data/archive/team_links.json.",
+  "team_maastricht_nl": "team_mvv_maastricht_nl",
+  "team_oss_nl": "team_top_oss_nl",
+  "team_venlo_nl": "team_vvv_venlo_nl",
+  "team_waalwijk_nl": "team_rkc_waalwijk_nl",
+  "team_helmond_nl": "team_helmond_sport_nl",
+  "team_jong_az_nl": "team_jong_az_alkmaar_nl",
+  "team_mk_dons_eng": "team_milton_keynes_dons_eng",
+  "team_bradford_eng": "team_bradford_city_eng",
+  "team_cambridge_eng": "team_cambridge_united_eng"
+}
