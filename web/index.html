@@ -102,6 +102,19 @@ header{position:sticky;top:0;z-index:15;background:rgba(15,17,20,.92);backdrop-f
 .labels{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
 .fold{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:12px;padding:11px 14px;border-radius:12px;
   border:1px solid var(--line);background:var(--panel);cursor:pointer;font:700 11.5px/1 var(--engraved);letter-spacing:2px;color:var(--mute)}
+.seg{display:flex;padding:3px;margin-top:2px;border-radius:12px;border:1px solid var(--line2);background:var(--panel)}
+.seg button{flex:1;padding:9px 0;border:0;border-radius:9px;background:none;cursor:pointer;font:700 12px/1 var(--engraved);letter-spacing:2px;color:var(--mute)}
+.seg button small{font:600 11px/1 var(--plain);letter-spacing:0;color:var(--faint);margin-left:6px}
+.seg button.on{background:linear-gradient(180deg,rgba(201,165,74,.22),rgba(201,165,74,.08));color:var(--gold-hi);box-shadow:inset 0 0 0 1px rgba(201,165,74,.5)}
+.seg button.on small{color:var(--text)}
+.dtabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin:10px 2px 10px}
+.dtabs button{padding:6px 2px 8px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;cursor:pointer;font:700 12px/1 var(--engraved);letter-spacing:1.5px;color:var(--faint)}
+.dtabs button i{font:600 11px/1 var(--plain);font-style:normal;letter-spacing:0;margin-left:5px}
+.dtabs button.on{color:var(--gold-hi);border-bottom-color:var(--gold)}.dtabs button.on i{color:var(--text)}
+.proj{margin-bottom:10px;padding:8px 11px;border-radius:11px;border:1px dashed rgba(122,162,247,.45);background:rgba(122,162,247,.07);color:#c6d4f5;font-size:12.5px}
+.proj b{font:700 10.5px/1 var(--engraved);letter-spacing:1.5px;color:#7aa2f7}
+.panel.p{border-style:dashed;border-color:#2f3a52}
+.mv{display:block;font:700 10px/1 var(--plain);margin-top:4px;letter-spacing:0}.mv.up{color:var(--green)}.mv.dn{color:var(--red)}.mv.nw{color:#7aa2f7}
 .fold svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;transition:transform .2s}
 .fold.open svg{transform:rotate(180deg)}
 /* controls */
@@ -268,12 +281,39 @@ const SEC = {
 /* the app shows one Irish day at a time: today's picks, switching to the next day at midnight */
 const gameDay = g => g.day || new Intl.DateTimeFormat("en-CA", {timeZone: TZ}).format(new Date(g.ts * 1000));
 const today = () => new Intl.DateTimeFormat("en-CA", {timeZone: TZ}).format(new Date(Date.now() + 10 * 60000));   // next day's picks from 23:50
-const dayGames = () => D.games.filter(g => gameDay(g) === today());
-const todayName = () => new Intl.DateTimeFormat("en-IE", {timeZone: "UTC", weekday: "long", day: "numeric", month: "long"}).format(new Date(today() + "T12:00:00Z"));
+/* Today or Coming up (the next three days, projected) */
+let when = "today", comingDay = null;
+const comingDays = () => [...new Set(D.games.map(gameDay))].sort().filter(d => d > today()).slice(0, 3);
+const viewDay = () => {
+  if (when !== "coming") return today();
+  const cd = comingDays();
+  if (!cd.includes(comingDay)) comingDay = cd[0] || null;      // opens on the nearest day
+  return comingDay;
+};
+const dayFmt = (d, o) => new Intl.DateTimeFormat("en-IE", {timeZone: "UTC", ...o}).format(new Date(d + "T12:00:00Z"));
+const dayGames = (d = viewDay()) => D.games.filter(g => gameDay(g) === d);
+const todayName = () => viewDay() ? dayFmt(viewDay(), {weekday: "long", day: "numeric", month: "long"}) : "";
+function whenBar(count){
+  const cd = comingDays(), c = cd.reduce((n, d) => n + count(d), 0);
+  let h = `<div class="seg"><button data-when="today" class="${when === "today" ? "on" : ""}">TODAY<small>${count(today())}</small></button><button data-when="coming" class="${when === "coming" ? "on" : ""}">COMING UP<small>${c}</small></button></div>`;
+  if (when === "coming" && cd.length) {
+    h += `<div class="dtabs">${cd.map(d => `<button data-cday="${d}" class="${d === viewDay() ? "on" : ""}">${dayFmt(d, {weekday: "short"}).toUpperCase()}<i>${count(d)}</i></button>`).join("")}</div>
+      <div class="proj"><b>PROJECTED</b> · scored this morning and re-scored every morning until ${dayFmt(viewDay(), {weekday: "long"})}. Only the list on the day counts in Record.</div>`;
+  }
+  return h;
+}
+/* how a projection moved since yesterday's run: ▲ / ▼ points, or NEW */
+function mv(g, key){
+  if (page || when !== "coming" || !g.base) return "";
+  const b = g.base[key];
+  if (b == null) return `<span class="mv nw">NEW</span>`;
+  const d = g.sec[key].score - b;
+  return Math.abs(d) < 0.5 ? "" : `<span class="mv ${d > 0 ? "up" : "dn"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d).toFixed(1)}</span>`;
+}
 const kicked = g => g.ts <= now() || g.tags.includes("postponed") || !!g.result;
 /* pass marks per section: [club, international now, international target] */
 const passOf = key => D.pass[key];
-const picks = key => dayGames().filter(g => g.sec[key].pick).sort((a, b) => a.sec[key].rank - b.sec[key].rank);
+const picks = (key, d) => dayGames(d).filter(g => g.sec[key].pick).sort((a, b) => a.sec[key].rank - b.sec[key].rank);
 const teamOf = (g, key) => g[g.sec[key].team].name;
 
 const OPEN = new Set();
@@ -331,7 +371,7 @@ function allScores(g){
 function pickRow(g, key){
   const s = g.sec[key], [v, l] = SEC[key].fig(g);
   return `<div class="row" data-open="${key}-${g.fid}">
-    <div class="sc" style="color:${hue(s.score)}">${s.score.toFixed(1)}<small>#${s.rank}${page === "comps" && s.pick ? `<br><b style="color:var(--gold-hi)">PICK</b>` : ""}</small></div>
+    <div class="sc" style="color:${hue(s.score)}">${s.score.toFixed(1)}<small>#${s.rank}${page === "comps" && s.pick ? `<br><b style="color:var(--gold-hi)">PICK</b>` : ""}</small>${mv(g, key)}</div>
     <div class="mid"><div class="teams">${teamsLine(g, key)}</div><div class="sub">${subLine(g, key)}</div></div>
     <div class="kf"><b>${v}</b><i>${l}</i></div></div>${details(g, key)}`;
 }
@@ -357,9 +397,11 @@ function nextBest(key){
 /* ---------- views ---------- */
 const kickOpen = {};
 function sectionView(key){
+  if (when === "coming") return comingView(key);
   const all = picks(key), S = SEC[key], list = all.filter(g => !kicked(g)), done = all.filter(kicked);
   let h = `<div class="sh"><h2>${S.name}</h2><p>${S.blurb()}</p>
     <div class="meta">${todayName()} · ${all.length} pick${all.length === 1 ? "" : "s"}${done.length ? ` (${done.length} kicked off)` : ""} · minimum score ${passOf(key)[0]} (internationals ${passOf(key)[1]}${passOf(key)[1] < passOf(key)[2] ? `, rising to ${passOf(key)[2]}` : ""}) · tap a game for details</div></div>`;
+  h += whenBar(d => picks(key, d).length);
   if (!all.length) h += `<div class="note"><b>NO PICKS TODAY</b> &nbsp;No games today reached the minimum score.</div>`;
   else if (!list.length) h += `<div class="note"><b>ALL KICKED OFF</b> &nbsp;Today's picks have all started; they're below. Tomorrow's appear at 23:50.</div>`;
   else h += `<div class="panel">${list.map(g => pickRow(g, key)).join("")}</div>`;
@@ -371,9 +413,22 @@ function sectionView(key){
   }
   return h;
 }
-function selectedGames(){
+function comingView(key){
+  const S = SEC[key], [pc, pi] = passOf(key), d = viewDay(), all = d ? picks(key) : [];
+  const dropped = d ? dayGames().filter(g => !g.sec[key].pick && g.sec[key].rank != null && g.base && g.base[key] != null
+    && g.base[key] >= (g.intl ? pi : pc)).sort((a, b) => b.sec[key].score - a.sec[key].score) : [];
+  let h = `<div class="sh"><h2>${S.name}</h2><p>${S.blurb()}</p>
+    <div class="meta">${d ? todayName() + " · " : ""}${all.length} projected pick${all.length === 1 ? "" : "s"} · minimum score ${pc} (internationals ${pi}) · tap a game for details</div></div>`;
+  h += whenBar(x => picks(key, x).length);
+  if (!d) return h + `<div class="note"><b>NOTHING YET</b> &nbsp;No games listed for the coming days yet.</div>`;
+  h += all.length ? `<div class="panel p"><div class="gh">Projected picks · ${all.length}</div>${all.map(g => pickRow(g, key)).join("")}</div>`
+    : `<div class="note"><b>NO PICKS YET</b> &nbsp;No games on this day reach the minimum score so far.</div>`;
+  if (dropped.length) h += `<div class="panel p dim" style="margin-top:10px"><div class="gh">Dropped below ${pc} since yesterday · ${dropped.length}</div>${dropped.map(g => pickRow(g, key)).join("")}</div>`;
+  return h + nextBest(key);
+}
+function selectedGames(d){
   const m = new Map();
-  for (const key of ["goals", "misses", "ballon"]) for (const g of picks(key)) {
+  for (const key of ["goals", "misses", "ballon"]) for (const g of picks(key, d)) {
     if (!m.has(g.fid)) m.set(g.fid, {g, labels: []});
     const lab = key === "goals" ? `Easy Goals #${g.sec.goals.rank}` :
       `${SEC[key].name} #${g.sec[key].rank} · ${teamOf(g, key)}`;
@@ -392,7 +447,13 @@ let foldOpen = false;
 function selectedView(){
   const pp = x => x.g.tags.includes("postponed") || !!x.g.result;
   const all = selectedGames(), up = all.filter(x => x.g.ts > now() && !pp(x)), st = all.filter(x => x.g.ts <= now() || pp(x));
+  if (when === "coming") {
+    let c = `<div class="sh"><h2>Selected games</h2><p>Projected picks from Easy Goals, Misses and Ballon d'Or, in kickoff order.</p><div class="meta">${todayName()}</div></div>`;
+    c += whenBar(d => selectedGames(d).length);
+    return c + (all.length ? `<div class="panel p">${all.map(selRow).join("")}</div>` : `<div class="note"><b>NO PICKS YET</b> &nbsp;Nothing projected for this day so far.</div>`);
+  }
   let h = `<div class="sh"><h2>Selected games</h2><p>Today's picks from Easy Goals, Misses and Ballon d'Or, in kickoff order.</p><div class="meta">${todayName()}</div></div>`;
+  h += whenBar(d => selectedGames(d).length);
   if (up.length) {
     const n = up[0].g;
     h += `<div class="count"><div class="k">NEXT KICK-OFF</div><div class="t" id="cd">--:--:--</div>
@@ -635,7 +696,7 @@ function howView(){
     <h3>Raining Goals</h3>Over 2.5 goals: goes wrong if the game has two goals or fewer. A score of 65 is about a 69% chance of three or more goals; 100 is 80%. Until 30 November 2026 this section was both teams to score; those picks stay in Record, labelled, but aren't counted.
     <h3>Team strength</h3>Attack and defence ratings come from every result, adjusted for the opponent and the league, and update every morning. Recent form counts a little extra. Clubs in European and other continental competitions are rated on their league results too. National teams use three years of internationals. Forecasts are then pulled part of the way back towards an average game, because results showed the model was too extreme about high- and low-scoring games.
     <h3>Learning from results</h3>Every prediction is stored and checked against what happened. Each morning, settings are nudged where the evidence shows the forecasts are off, separately for clubs and internationals: draws, favourites, 0-0s, both teams scoring, 3+ goals, how far forecasts are pulled towards an average game, form, how fast old games fade, and league strengths. Changes are listed on the Coverage screen.
-    <h3>Updates</h3>The list is made at 6:15 each morning. It scores today's games and tomorrow's, and every game over its section's pass mark is a pick; the app shows today's, with games that have kicked off moved to the bottom, and switches to tomorrow's at 23:50 (they're refreshed again at 6:15). At about 6 pm a short update marks postponed games and adds the results so far; it never changes picks or scores.
+    <h3>Updates</h3>The list is made at 6:15 each morning. It scores today's games and the next three days', and every game over its section's pass mark is a pick. Each section has two buttons: Today shows today's picks, with games that have kicked off moved to the bottom, and switches to the next day at 23:50; Coming up shows the next three days, one tab each, opening on the nearest. Those are projections: re-scored every morning, with ▲ / ▼ showing how far a score moved since the day before, NEW for a game that has just appeared, and the games that have dropped below the mark listed underneath. Only the list on the day counts in Record. At about 6 pm a short update marks postponed games and adds the results so far; it never changes picks or scores.
     <h3>Results only</h3>Some competitions on OpenFootAPI only get results after the games are played, never the games beforehand. For most of them (Scotland, Portugal, Brazil, MLS and others) Goalscraper takes the upcoming games from TheSportsDB instead, matching both teams strictly; a game it can't match is skipped and listed under Notes on Coverage. Their picks settle when OpenFootAPI adds the results, which can take a few days. If OpenFootAPI starts listing a league's games itself (as it now does for Belgium), the TheSportsDB copies are dropped so nothing appears twice. Any others can't be scored: Coverage labels them "Results only" once 3 of their games have been played without being listed first, and the label goes as soon as OpenFootAPI lists their games in advance. Their results still feed the team ratings. Every Monday, Goalscraper also looks back 14 days for results that were added late.
     <h3>International pass mark</h3>Internationals have a pass mark 10 below each section's, because national teams play few games, which keeps their scores lower. The gap shrinks by 1 point for every 50 international games Goalscraper has predicted and settled, until internationals need the same mark as clubs, and it pauses while the model check flags internationals.
     <h3>Record</h3>Each section's tab shows its hit rate over the last 30 days and all time, how each score band and competition has done, and every settled pick by day. All results holds every result stored, with Goalscraper's scores for the games it rated, and the model check: forecast against actual for each competition, flagged when the gap is too big to be bad luck.
@@ -673,7 +734,7 @@ function render(){
 }
 function tick(){
   const el = $("#cd"); if (!el) return;
-  const up = selectedGames().filter(x => x.g.ts > now() && !x.g.tags.includes("postponed") && !x.g.result);
+  const up = selectedGames(today()).filter(x => x.g.ts > now() && !x.g.tags.includes("postponed") && !x.g.result);
   if (!up.length) return;
   let s = Math.max(0, Math.round(up[0].g.ts - now()));
   const days = Math.floor(s / 86400); s -= days * 86400;
@@ -689,6 +750,8 @@ $("#sheet").addEventListener("click", e => { const b = e.target.closest("button"
 document.addEventListener("click", e => {
   if (e.target.closest("[data-back]")) { page = null; render(); return; }
   if (e.target.closest("#fold")) { foldOpen = !foldOpen; render(); return; }
+  const wb = e.target.closest("[data-when]"); if (wb) { when = wb.dataset.when; keepScroll(); return; }
+  const cb = e.target.closest("[data-cday]"); if (cb) { comingDay = cb.dataset.cday; keepScroll(); return; }
   const rt = e.target.closest("[data-rt]"); if (rt) { recTab = rt.dataset.rt; recDays = 7; render(); return; }
   if (e.target.closest("[data-older]")) { recDays += 7; keepScroll(); return; }
   const kk = e.target.closest("[data-kick]"); if (kk) { kickOpen[kk.dataset.kick] = !kickOpen[kk.dataset.kick]; keepScroll(); return; }

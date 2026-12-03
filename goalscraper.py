@@ -1180,7 +1180,7 @@ class Build:
             del self.store.matches[k]
         if not self.tsdb:
             return
-        days = sorted({datetime.fromtimestamp(t, timezone.utc).date().isoformat() for t in (self.ref_ts, self.end_ts - 1)})
+        days = sorted({datetime.fromtimestamp(t, timezone.utc).date().isoformat() for t in range(self.ref_ts, self.end_ts, 3600)})
         for c in sorted(self.comps, key=lambda c: (-c["value"], c["no"])):
             lid, ids = c.get("tsdb_id"), self.comp_ids.get(c["no"])
             if not lid or not ids:
@@ -1793,6 +1793,27 @@ def rank_by_day(games, S, tz):
                     g["sec"][key].update(rank=None, pick=False)
 
 
+def set_baselines(preds, old, today_iso, tz):
+    """Each game's section scores as of the last run on an earlier day ("base"), so the app can show how a projection
+    moved since yesterday: {} means the game is new since then. Left out when there's nothing to compare with yet."""
+    og = {g["fid"]: g for g in old.get("games", [])}
+    try:
+        old_day = datetime.fromisoformat(old["generated_utc"].replace("Z", "+00:00")).astimezone(tz).date().isoformat()
+    except (KeyError, ValueError, AttributeError):
+        return
+    earlier = old_day < today_iso
+    if not earlier and not any("base" in g for g in og.values()):
+        return
+    for p in preds:
+        o = og.get(p["fid"])
+        if o is None:
+            p["base"] = {}
+        elif earlier:
+            p["base"] = {k: v["score"] for k, v in o.get("sec", {}).items()}
+        elif "base" in o:
+            p["base"] = o["base"]
+
+
 def log_entry(p, result=None):
     return {"ts": p["ts"], "c": p["comp_no"], "cn": p["comp"], "i": p["intl"], "h": p["home"]["name"], "a": p["away"]["name"],
             "lh": p["raw"][0], "la": p["raw"][1], "lim": "limited_data" in p["tags"],
@@ -2221,8 +2242,10 @@ def main(argv=None):
         g.pop("_carry", None)
 
     # ---- store today's predictions, settle earlier ones, learn from results ----
+    log_until = (now_local.date() + timedelta(days=1)).isoformat()
     for p in preds:
-        plog.put(p["fid"], log_entry(p))
+        if p["day"] <= log_until:            # today and tomorrow; later days are projections, re-scored each morning
+            plog.put(p["fid"], log_entry(p))
     plog.settle(store, build.ref_ts)
     cal = Calibrator(ms, plog, build.ref_ts, print)
     if settings.get("self_adjust", True):
@@ -2280,6 +2303,7 @@ def main(argv=None):
         print("New on OpenFootAPI and now included:", ", ".join(new_names))
     for p in preds:
         p.pop("raw", None)
+    set_baselines(preds, old, now_local.date().isoformat(), tz)
     today = {
         "app": "Goalscraper", "generated_utc": gen, "source": "OpenFootAPI", "plan": api.plan,
         "window_start_ts": build.ref_ts, "window_end_ts": build.end_ts, "timezone": settings["timezone"],

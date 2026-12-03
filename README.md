@@ -1,8 +1,11 @@
 # Goalscraper
 
-Every morning at 6:15 Irish time, Goalscraper rates today's and tomorrow's games in your chosen competitions for
-four sections and picks the best for each day. The phone app shows today's picks (games that have kicked off move to
-the bottom) and switches to tomorrow's at midnight. At about 6 pm a short update brings in the results so far and
+Every morning at 6:15 Irish time, Goalscraper rates today's games and the next three days' in your chosen competitions
+for four sections and picks the best for each day. Each section in the phone app has two buttons: **Today** (games
+that have kicked off move to the bottom; switches to the next day at 23:50) and **Coming up**, the next three days as
+tabs, opening on the nearest. Coming up is a projection, re-scored every morning, with ▲ / ▼ for how far each score
+moved since the day before, NEW for games that just appeared, and the games that dropped below the mark. Only today's
+and tomorrow's predictions are stored, and only the list on the day counts in Record. At about 6 pm a short update brings in the results so far and
 marks postponed games. Every prediction and every result is kept, and the model checks itself against them each
 morning.
 
@@ -18,7 +21,7 @@ morning.
 Each game gets a 1-100 score per section, on that section's own scale (set in `config/settings.json`). **Every game
 over its section's pass mark is a pick**, however many that is: Easy Goals 66 (about a 95% chance of a goal), Misses 64
 (about an 85% chance of not winning), Ballon d'Or 65 (about an 84% chance of winning) and Raining Goals 65 (about
-a 69% chance of 3+ goals). Picks are chosen per day; the app shows today's and switches to tomorrow's at 23:50. The
+a 69% chance of 3+ goals). Picks are chosen per day. The
 Selected tab lists the picks from Easy Goals, Misses and Ballon d'Or in kickoff order.
 
 Old limits can be switched back on in `config/settings.json` if needed: `max_chance_of_goal` (Easy Goals "too
