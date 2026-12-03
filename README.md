@@ -20,7 +20,7 @@ morning.
 
 Each game gets a 1-100 score per section, on that section's own scale (set in `config/settings.json`). **Every game
 over its section's pass mark is a pick**, however many that is: Easy Goals 66 (about a 95% chance of a goal), Misses 64
-(about an 85% chance of not winning), Ballon d'Or 65 (about an 84% chance of winning) and Raining Goals 65 (about
+(about an 85% chance of not winning), Ballon d'Or 65 (a 66.7% chance of winning) and Raining Goals 65 (about
 a 69% chance of 3+ goals). Picks are chosen per day. The
 Selected tab lists the picks from Easy Goals, Misses and Ballon d'Or in kickoff order.
 

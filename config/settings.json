@@ -26,9 +26,9 @@
    "min_score": 64
   },
   "ballon": {
-   "fail_at_100": 0.1,
-   "fail_at_50": 0.2,
-   "fail_at_1": 0.45,
+   "fail_at_100": 0.22,
+   "fail_at_50": 0.398,
+   "fail_at_1": 0.55,
    "min_score": 65
   },
   "btts": {
