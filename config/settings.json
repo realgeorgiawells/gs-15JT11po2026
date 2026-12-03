@@ -21,7 +21,7 @@
   },
   "misses": {
    "fail_at_100": 0.0385,
-   "fail_at_50": 0.25,
+   "fail_at_50": 0.38,
    "fail_at_1": 0.6,
    "min_score": 64
   },
