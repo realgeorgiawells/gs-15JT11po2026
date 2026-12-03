@@ -391,7 +391,7 @@ function allScores(g, sel){
   const xt = k => { const v = catScore(g, k);
     return `<div class="c ${k === sel ? "sel" : ""}" data-why="${k}|${g.fid}"><i>${XSEC[k].name}</i><b style="color:${hue(v)}">${v.toFixed(1)}</b>
       <small>${esc(g[XSEC[k].side].name)} to score ${pct(XSEC[k].p(g), 1)}</small><small>No pass mark</small></div>`; };
-  return `<div class="sg">${tile("goals", "Goal", 1 - g.p00)}${tile("misses", esc(teamOf(g, "misses")) + " not to win", g.sec.misses.p)}${tile("ballon", esc(teamOf(g, "ballon")) + " to win", g.sec.ballon.p)}${tile("btts", "3+ goals", g.p_over25)}${page === "comps" ? xt("hs") + xt("as") : ""}</div>`;
+  return `<div class="sg">${tile("goals", "Goal", 1 - g.p00)}${tile("misses", esc(teamOf(g, "misses")) + " not to win", g.sec.misses.p)}${tile("ballon", esc(teamOf(g, "ballon")) + " to win", g.sec.ballon.p)}${tile("btts", "3+ goals", g.p_over25)}${xt("hs")}${xt("as")}</div>`;
 }
 /* tap a score tile: what's behind it */
 const WHY = {};
@@ -600,7 +600,7 @@ function allRows(){
       <div class="minis">${g.sec.goals.listed ? mini("EG", g.sec.goals.score) : `<span class="mini"><i>EG</i>short</span>`}${w ? mini(w[0], w[1]) : ""}${mini("RG", g.sec.btts.score)}</div></div></div>${details(g, "all")}`;
   }).join("");
 }
-/* two extra categories, only in By competition: each team to score. 1-100 on the same kind of scale as the
+/* two extra categories: each team to score (sorting by them only in By competition; tiles on every game). 1-100 on the same kind of scale as the
    sections: 50 = 80% chance, 100 = 97% or more (no pass mark: they're not pick sections) */
 const XSEC = {hs: {name: "Home to score", side: "home", p: g => g.p_home_score}, as: {name: "Away to score", side: "away", p: g => g.p_away_score}};
 const xScore = p => {
@@ -796,7 +796,7 @@ function howView(){
     <h3>Results only</h3>Some competitions on OpenFootAPI only get results after the games are played, never the games beforehand. For most of them (Scotland, Portugal, Brazil, MLS and others) Goalscraper takes the upcoming games from TheSportsDB instead, matching both teams strictly; a game it can't match is skipped and listed under Notes on Coverage. Their picks settle when OpenFootAPI adds the results, which can take a few days. If OpenFootAPI starts listing a league's games itself (as it now does for Belgium), the TheSportsDB copies are dropped so nothing appears twice. Any others can't be scored: Coverage labels them "Results only" once 3 of their games have been played without being listed first, and the label goes as soon as OpenFootAPI lists their games in advance. Their results still feed the team ratings. Every Monday, Goalscraper also looks back 14 days for results that were added late.
     <h3>International pass mark</h3>Internationals have a pass mark 10 below each section's, because national teams play few games, which keeps their scores lower. The gap shrinks by 1 point for every 50 international games Goalscraper has predicted and settled, until internationals need the same mark as clubs, and it pauses while the model check flags internationals.
     <h3>Record</h3>Each section's tab shows its hit rate over the last 30 days and all time, how each score band and competition has done, and every settled pick by day. All results holds every result stored, with Goalscraper's scores for the games it rated, and the model check: forecast against actual for each competition, flagged when the gap is too big to be bad luck.
-    <h3>By competition</h3>In the menu: for each competition, the best 5 Easy Goals and best 3 Raining Goals games over the next 3 days (games not yet kicked off), ranked within that competition, whether or not they made the main lists. Each shows its day; games that are also section picks say PICK. You can also sort each competition's games by any section's score, or by two extra scores found only here: Home to score and Away to score (each team's chance of scoring at least once; 50 is an 80% chance, 100 is 97% or more; they have no pass mark and aren't picks). Tap a game there to see all six scores.
+    <h3>By competition</h3>In the menu: for each competition, the best 5 Easy Goals and best 3 Raining Goals games over the next 3 days (games not yet kicked off), ranked within that competition, whether or not they made the main lists. Each shows its day; games that are also section picks say PICK. You can also sort each competition's games by any section's score, or by two extra scores found only here: Home to score and Away to score (each team's chance of scoring at least once; 50 is an 80% chance, 100 is 97% or more; they have no pass mark and aren't picks). Tapping any game, anywhere in the app, shows all six scores.
     <h3>Tap a game</h3>Tapping any game, in any list, shows its score in all four sections, the chance behind each, and whether it's a pick, plus the win/draw/loss chances and both teams' ratings.
     <h3>Switched off</h3>Some competitions are switched off (Ukraine, Wales, Northern Ireland): their results still help rate teams, but their games are never scored or picked.
     <h3>All games</h3>Each game shows its score in every section: EG = Easy Goals, BD = Ballon d'Or, MI = Misses, RG = Raining Goals.
