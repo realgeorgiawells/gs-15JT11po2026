@@ -319,9 +319,37 @@ const viewDay = () => {
 const dayFmt = (d, o) => new Intl.DateTimeFormat("en-IE", {timeZone: "UTC", ...o}).format(new Date(d + "T12:00:00Z"));
 const dayGames = (d = viewDay()) => D.games.filter(g => gameDay(g) === d);
 const todayName = () => viewDay() ? dayFmt(viewDay(), {weekday: "long", day: "numeric", month: "long"}) : "";
-function whenBar(count){
+/* Yesterday: the day's picks with their results, from Record */
+const yesterday = () => { const d = new Date(today() + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+const yPicks = key => {
+  const day = REC && REC.days.find(d => d.date === yesterday());
+  if (!day) return [];
+  const ks = key === "sel" ? ["goals", "misses", "ballon"] : [key];
+  return day.picks.filter(p => ks.includes(p.section));
+};
+function yRow(p, showSec){
+  const nm = side => { const t = esc(side === "home" ? p.h : p.a); return p.team === side ? `<span class="pk">${t}</span>` : t; };
+  const who = esc(p.team === "home" ? p.h : p.a);
+  const what = p.section === "misses" ? ` · ${who} not to win` : p.section === "ballon" ? ` · ${who} to win` : "";
+  const res = p.res === "void" ? "Void" : p.res === "pending" ? "Pending" : `${p.result[0]}–${p.result[1]} ${p.res === "won" ? "✓" : "✕"}`;
+  return `<div class="cov"><div class="vb" style="color:${hue(p.score)}">${p.score.toFixed(1)}</div>
+    <div><div class="t">${nm("home")} v ${nm("away")}</div><div class="m">${tm(p.ts)}${showSec ? ` · <b style="color:var(--gold)">${SECNAME[p.section]}</b>` : ""}${what} · ${esc(p.comp)}${p.v1 ? ` <span class="chip grey">First version</span>` : ""}</div></div>
+    <span class="res ${p.res}">${res}</span></div>`;
+}
+function yesterdayView(key){
+  const sel = key === "sel", l = yPicks(key);
+  const won = l.filter(p => p.res === "won").length, lost = l.filter(p => p.res === "lost").length,
+        vd = l.filter(p => p.res === "void").length, pend = l.filter(p => p.res === "pending").length;
+  let h = `<div class="sh"><h2>${sel ? "Selected games" : SEC[key].name}</h2><p>${sel ? "Yesterday's picks from Easy Goals, Misses and Ballon d'Or, in kickoff order." : "Yesterday's picks and how they did, strongest first."}</p>
+    <div class="meta">${esc(dayName(yesterday()))} · ${l.length} pick${l.length === 1 ? "" : "s"}${won + lost ? ` · <b style="color:var(--text)">${won} won, ${lost} lost</b> (${Math.round(100 * won / (won + lost))}%)` : ""}${vd ? ` · ${vd} void` : ""}${pend ? ` · ${pend} still to settle` : ""}</div></div>`;
+  h += whenBar(sel ? d => selectedGames(d).length : d => picks(key, d).length, key);
+  if (!l.length) return h + `<div class="note"><b>NO PICKS YESTERDAY</b> &nbsp;${REC ? "Nothing in this section yesterday." : "The record isn't available yet."}</div>`;
+  const sorted = [...l].sort(sel ? (a, b) => a.ts - b.ts : (a, b) => b.score - a.score);
+  return h + `<div class="panel">${sorted.map(p => yRow(p, sel)).join("")}</div>` + (pend ? `<div class="small" style="margin-top:8px">Results come in with the 6 pm and morning updates; late games settle the next morning.</div>` : "");
+}
+function whenBar(count, ykey){
   const cd = comingDays(), c = cd.reduce((n, d) => n + count(d), 0);
-  let h = `<div class="seg"><button data-when="today" class="${when === "today" ? "on" : ""}">TODAY<small>${count(today())}</small></button><button data-when="coming" class="${when === "coming" ? "on" : ""}">COMING UP<small>${c}</small></button></div>`;
+  let h = `<div class="seg">${ykey ? `<button data-when="yesterday" class="${when === "yesterday" ? "on" : ""}">YESTERDAY<small>${yPicks(ykey).length}</small></button>` : ""}<button data-when="today" class="${when === "today" ? "on" : ""}">TODAY<small>${count(today())}</small></button><button data-when="coming" class="${when === "coming" ? "on" : ""}">COMING UP<small>${c}</small></button></div>`;
   if (when === "coming" && cd.length) {
     h += `<div class="dtabs">${cd.map(d => `<button data-cday="${d}" class="${d === viewDay() ? "on" : ""}">${dayFmt(d, {weekday: "short"}).toUpperCase()}<i>${count(d)}</i></button>`).join("")}</div>
       <div class="proj"><b>PROJECTED</b> · scored this morning and re-scored every morning until ${dayFmt(viewDay(), {weekday: "long"})}. Only the list on the day counts in Record.</div>`;
@@ -484,11 +512,12 @@ function nextBest(key){
 const kickOpen = {};
 let byStrength = false;   // Today: one list in pick-strength order, kicked-off games included
 function sectionView(key){
+  if (when === "yesterday") return yesterdayView(key);
   if (when === "coming") return comingView(key);
   const all = picks(key), S = SEC[key], list = all.filter(g => !kicked(g)), done = all.filter(kicked);
   let h = `<div class="sh"><h2>${S.name}</h2><p>${S.blurb()}</p>
     <div class="meta">${todayName()} · ${all.length} pick${all.length === 1 ? "" : "s"}${done.length ? ` (${done.length} kicked off)` : ""} · minimum score ${passOf(key)[0]} (internationals ${passOf(key)[1]}${passOf(key)[1] < passOf(key)[2] ? `, rising to ${passOf(key)[2]}` : ""}) · tap a game for details</div></div>`;
-  h += whenBar(d => picks(key, d).length);
+  h += whenBar(d => picks(key, d).length, key);
   if (all.length && done.length) h += `<button class="ordr ${byStrength ? "on" : ""}" data-strength>⇅ ${byStrength ? "<b>ALL BY STRENGTH</b> · TAP TO UNDO" : "SHOW ALL BY STRENGTH"}</button>`;
   const fade = g => kicked(g) ? pickRow(g, key).replace('<div class="row"', `<div class="row kd${g.result ? " ft" : ""}"`) : pickRow(g, key);
   if (byStrength && done.length) return h + `<div class="panel">${all.map(fade).join("")}</div>` + nextBest(key);
@@ -509,7 +538,7 @@ function comingView(key){
     && g.base[key] >= (g.intl ? pi : pc)).sort((a, b) => b.sec[key].score - a.sec[key].score) : [];
   let h = `<div class="sh"><h2>${S.name}</h2><p>${S.blurb()}</p>
     <div class="meta">${d ? todayName() + " · " : ""}${all.length} projected pick${all.length === 1 ? "" : "s"} · minimum score ${pc} (internationals ${pi}) · tap a game for details</div></div>`;
-  h += whenBar(x => picks(key, x).length);
+  h += whenBar(x => picks(key, x).length, key);
   if (!d) return h + `<div class="note"><b>NOTHING YET</b> &nbsp;No games listed for the coming days yet.</div>`;
   h += all.length ? `<div class="panel p"><div class="gh">Projected picks · ${all.length}</div>${all.map(g => pickRow(g, key)).join("")}</div>`
     : `<div class="note"><b>NO PICKS YET</b> &nbsp;No games on this day reach the minimum score so far.</div>`;
@@ -535,15 +564,16 @@ function selRow({g, labels}){
 }
 let foldOpen = false;
 function selectedView(){
+  if (when === "yesterday") return yesterdayView("sel");
   const pp = x => x.g.tags.includes("postponed") || !!x.g.result;
   const all = selectedGames(), up = all.filter(x => x.g.ts > now() && !pp(x)), st = all.filter(x => x.g.ts <= now() || pp(x));
   if (when === "coming") {
     let c = `<div class="sh"><h2>Selected games</h2><p>Projected picks from Easy Goals, Misses and Ballon d'Or, in kickoff order.</p><div class="meta">${todayName()}</div></div>`;
-    c += whenBar(d => selectedGames(d).length);
+    c += whenBar(d => selectedGames(d).length, "sel");
     return c + (all.length ? `<div class="panel p">${all.map(selRow).join("")}</div>` : `<div class="note"><b>NO PICKS YET</b> &nbsp;Nothing projected for this day so far.</div>`);
   }
   let h = `<div class="sh"><h2>Selected games</h2><p>Today's picks from Easy Goals, Misses and Ballon d'Or, in kickoff order.</p><div class="meta">${todayName()}</div></div>`;
-  h += whenBar(d => selectedGames(d).length);
+  h += whenBar(d => selectedGames(d).length, "sel");
   if (up.length) {
     const n = up[0].g;
     h += `<div class="count"><div class="k">NEXT KICK-OFF</div><div class="t" id="cd">--:--:--</div>
@@ -801,7 +831,7 @@ function howView(){
     <h3>Raining Goals</h3>Over 2.5 goals: goes wrong if the game has two goals or fewer. A score of 65 is about a 69% chance of three or more goals; 100 is 80%. Until 30 November 2026 this section was both teams to score; those picks stay in Record, labelled, but aren't counted.
     <h3>Team strength</h3>Attack and defence ratings come from every result, adjusted for the opponent and the league, and update every morning. Recent form counts a little extra. Clubs in European and other continental competitions are rated on their league results too. National teams use three years of internationals. Forecasts are then pulled part of the way back towards an average game, because results showed the model was too extreme about high- and low-scoring games.
     <h3>Learning from results</h3>Every prediction is stored and checked against what happened. Each morning, settings are nudged where the evidence shows the forecasts are off, separately for clubs and internationals: draws, favourites, 0-0s, both teams scoring, 3+ goals, how far forecasts are pulled towards an average game, form, how fast old games fade, and league strengths. Changes are listed on the Coverage screen.
-    <h3>Updates</h3>The list is made at 6:15 each morning. It scores today's games and the next three days', and every game over its section's pass mark is a pick. Each section has two buttons: Today shows today's picks, strongest first, with games that have kicked off moved to the bottom (tap ⇅ to see them all in one list in strength order, kicked off or not), and switches to the next day at 23:50; Coming up shows the next three days, one tab each, opening on the nearest. Those are projections: re-scored every morning, with ▲ / ▼ showing how far a score moved since the day before, NEW for a game that has just appeared, and the games that have dropped below the mark listed underneath. Only the list on the day counts in Record. At about 6 pm a short update marks postponed games and adds the results so far; it never changes picks or scores.
+    <h3>Updates</h3>The list is made at 6:15 each morning. It scores today's games and the next three days', and every game over its section's pass mark is a pick. Each section has three buttons: Yesterday shows yesterday's picks with their results (from Record); Today shows today's picks, strongest first, with games that have kicked off moved to the bottom (tap ⇅ to see them all in one list in strength order, kicked off or not), and switches to the next day at 23:50; Coming up shows the next three days, one tab each, opening on the nearest. Those are projections: re-scored every morning, with ▲ / ▼ showing how far a score moved since the day before, NEW for a game that has just appeared, and the games that have dropped below the mark listed underneath. Only the list on the day counts in Record. At about 6 pm a short update marks postponed games and adds the results so far; it never changes picks or scores.
     <h3>Results only</h3>Some competitions on OpenFootAPI only get results after the games are played, never the games beforehand. For most of them (Scotland, Portugal, Brazil, MLS and others) Goalscraper takes the upcoming games from TheSportsDB instead, matching both teams strictly; a game it can't match is skipped and listed under Notes on Coverage. Their picks settle when OpenFootAPI adds the results, which can take a few days. If OpenFootAPI starts listing a league's games itself (as it now does for Belgium), the TheSportsDB copies are dropped so nothing appears twice. Any others can't be scored: Coverage labels them "Results only" once 3 of their games have been played without being listed first, and the label goes as soon as OpenFootAPI lists their games in advance. Their results still feed the team ratings. Every Monday, Goalscraper also looks back 14 days for results that were added late.
     <h3>International pass mark</h3>Internationals have a pass mark 10 below each section's, because national teams play few games, which keeps their scores lower. The gap shrinks by 1 point for every 50 international games Goalscraper has predicted and settled, until internationals need the same mark as clubs, and it pauses while the model check flags internationals.
     <h3>Record</h3>Each section's tab shows its hit rate over the last 30 days and all time, how each score band and competition has done, and every settled pick by day. All results holds every result stored, with Goalscraper's scores for the games it rated, and the model check: forecast against actual for each competition, flagged when the gap is too big to be bad luck.

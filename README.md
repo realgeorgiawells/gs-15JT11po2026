@@ -1,7 +1,7 @@
 # Goalscraper
 
 Every morning at 6:15 Irish time, Goalscraper rates today's games and the next three days' in your chosen competitions
-for four sections and picks the best for each day. Each section in the phone app has two buttons: **Today** (games
+for four sections and picks the best for each day. Each section in the phone app has three buttons: **Yesterday** (yesterday's picks with their results), **Today** (games
 that have kicked off move to the bottom; switches to the next day at 23:50) and **Coming up**, the next three days as
 tabs, opening on the nearest. Coming up is a projection, re-scored every morning, with ▲ / ▼ for how far each score
 moved since the day before, NEW for games that just appeared, and the games that dropped below the mark. Only today's
