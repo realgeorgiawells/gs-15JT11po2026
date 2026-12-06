@@ -100,6 +100,9 @@ header{position:sticky;top:0;z-index:15;background:rgba(15,17,20,.92);backdrop-f
 .srow .ko{font:800 17px/1 var(--plain);font-variant-numeric:tabular-nums;text-align:center}
 .srow .ko small{display:block;font:600 10px/1.2 var(--plain);color:var(--faint);margin-top:4px}
 .labels{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.row.kd{opacity:.42;filter:grayscale(.6)}
+.row.kd .sc:after{content:"KICKED OFF";display:block;margin-top:4px;font:700 8px/1 var(--engraved);letter-spacing:.8px;color:var(--faint)}
+.row.kd.ft .sc:after{content:"FULL TIME"}
 .ordr{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;border-radius:10px;border:1px solid var(--line2);background:var(--panel);color:var(--mute);cursor:pointer;font:700 10.5px/1 var(--engraved);letter-spacing:1.5px}
 .ordr b{color:var(--gold-hi);font-weight:700}.ordr.on{border-color:rgba(201,165,74,.55);color:var(--text)}
 .fold{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:12px;padding:11px 14px;border-radius:12px;
@@ -487,7 +490,8 @@ function sectionView(key){
     <div class="meta">${todayName()} · ${all.length} pick${all.length === 1 ? "" : "s"}${done.length ? ` (${done.length} kicked off)` : ""} · minimum score ${passOf(key)[0]} (internationals ${passOf(key)[1]}${passOf(key)[1] < passOf(key)[2] ? `, rising to ${passOf(key)[2]}` : ""}) · tap a game for details</div></div>`;
   h += whenBar(d => picks(key, d).length);
   if (all.length && done.length) h += `<button class="ordr ${byStrength ? "on" : ""}" data-strength>⇅ ${byStrength ? "<b>ALL BY STRENGTH</b> · TAP TO UNDO" : "SHOW ALL BY STRENGTH"}</button>`;
-  if (byStrength && done.length) return h + `<div class="panel">${all.map(g => pickRow(g, key)).join("")}</div>` + nextBest(key);
+  const fade = g => kicked(g) ? pickRow(g, key).replace('<div class="row"', `<div class="row kd${g.result ? " ft" : ""}"`) : pickRow(g, key);
+  if (byStrength && done.length) return h + `<div class="panel">${all.map(fade).join("")}</div>` + nextBest(key);
   if (!all.length) h += `<div class="note"><b>NO PICKS TODAY</b> &nbsp;No games today reached the minimum score.</div>`;
   else if (!list.length) h += `<div class="note"><b>ALL KICKED OFF</b> &nbsp;Today's picks have all started; they're below. Tomorrow's appear at 23:50.</div>`;
   else h += `<div class="panel">${list.map(g => pickRow(g, key)).join("")}</div>`;
