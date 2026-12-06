@@ -100,6 +100,8 @@ header{position:sticky;top:0;z-index:15;background:rgba(15,17,20,.92);backdrop-f
 .srow .ko{font:800 17px/1 var(--plain);font-variant-numeric:tabular-nums;text-align:center}
 .srow .ko small{display:block;font:600 10px/1.2 var(--plain);color:var(--faint);margin-top:4px}
 .labels{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.ordr{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;border-radius:10px;border:1px solid var(--line2);background:var(--panel);color:var(--mute);cursor:pointer;font:700 10.5px/1 var(--engraved);letter-spacing:1.5px}
+.ordr b{color:var(--gold-hi);font-weight:700}.ordr.on{border-color:rgba(201,165,74,.55);color:var(--text)}
 .fold{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:12px;padding:11px 14px;border-radius:12px;
   border:1px solid var(--line);background:var(--panel);cursor:pointer;font:700 11.5px/1 var(--engraved);letter-spacing:2px;color:var(--mute)}
 .seg{display:flex;padding:3px;margin-top:2px;border-radius:12px;border:1px solid var(--line2);background:var(--panel)}
@@ -477,12 +479,15 @@ function nextBest(key){
 
 /* ---------- views ---------- */
 const kickOpen = {};
+let byStrength = false;   // Today: one list in pick-strength order, kicked-off games included
 function sectionView(key){
   if (when === "coming") return comingView(key);
   const all = picks(key), S = SEC[key], list = all.filter(g => !kicked(g)), done = all.filter(kicked);
   let h = `<div class="sh"><h2>${S.name}</h2><p>${S.blurb()}</p>
     <div class="meta">${todayName()} · ${all.length} pick${all.length === 1 ? "" : "s"}${done.length ? ` (${done.length} kicked off)` : ""} · minimum score ${passOf(key)[0]} (internationals ${passOf(key)[1]}${passOf(key)[1] < passOf(key)[2] ? `, rising to ${passOf(key)[2]}` : ""}) · tap a game for details</div></div>`;
   h += whenBar(d => picks(key, d).length);
+  if (all.length && done.length) h += `<button class="ordr ${byStrength ? "on" : ""}" data-strength>⇅ ${byStrength ? "<b>ALL BY STRENGTH</b> · TAP TO UNDO" : "SHOW ALL BY STRENGTH"}</button>`;
+  if (byStrength && done.length) return h + `<div class="panel">${all.map(g => pickRow(g, key)).join("")}</div>` + nextBest(key);
   if (!all.length) h += `<div class="note"><b>NO PICKS TODAY</b> &nbsp;No games today reached the minimum score.</div>`;
   else if (!list.length) h += `<div class="note"><b>ALL KICKED OFF</b> &nbsp;Today's picks have all started; they're below. Tomorrow's appear at 23:50.</div>`;
   else h += `<div class="panel">${list.map(g => pickRow(g, key)).join("")}</div>`;
@@ -792,7 +797,7 @@ function howView(){
     <h3>Raining Goals</h3>Over 2.5 goals: goes wrong if the game has two goals or fewer. A score of 65 is about a 69% chance of three or more goals; 100 is 80%. Until 30 November 2026 this section was both teams to score; those picks stay in Record, labelled, but aren't counted.
     <h3>Team strength</h3>Attack and defence ratings come from every result, adjusted for the opponent and the league, and update every morning. Recent form counts a little extra. Clubs in European and other continental competitions are rated on their league results too. National teams use three years of internationals. Forecasts are then pulled part of the way back towards an average game, because results showed the model was too extreme about high- and low-scoring games.
     <h3>Learning from results</h3>Every prediction is stored and checked against what happened. Each morning, settings are nudged where the evidence shows the forecasts are off, separately for clubs and internationals: draws, favourites, 0-0s, both teams scoring, 3+ goals, how far forecasts are pulled towards an average game, form, how fast old games fade, and league strengths. Changes are listed on the Coverage screen.
-    <h3>Updates</h3>The list is made at 6:15 each morning. It scores today's games and the next three days', and every game over its section's pass mark is a pick. Each section has two buttons: Today shows today's picks, with games that have kicked off moved to the bottom, and switches to the next day at 23:50; Coming up shows the next three days, one tab each, opening on the nearest. Those are projections: re-scored every morning, with ▲ / ▼ showing how far a score moved since the day before, NEW for a game that has just appeared, and the games that have dropped below the mark listed underneath. Only the list on the day counts in Record. At about 6 pm a short update marks postponed games and adds the results so far; it never changes picks or scores.
+    <h3>Updates</h3>The list is made at 6:15 each morning. It scores today's games and the next three days', and every game over its section's pass mark is a pick. Each section has two buttons: Today shows today's picks, strongest first, with games that have kicked off moved to the bottom (tap ⇅ to see them all in one list in strength order, kicked off or not), and switches to the next day at 23:50; Coming up shows the next three days, one tab each, opening on the nearest. Those are projections: re-scored every morning, with ▲ / ▼ showing how far a score moved since the day before, NEW for a game that has just appeared, and the games that have dropped below the mark listed underneath. Only the list on the day counts in Record. At about 6 pm a short update marks postponed games and adds the results so far; it never changes picks or scores.
     <h3>Results only</h3>Some competitions on OpenFootAPI only get results after the games are played, never the games beforehand. For most of them (Scotland, Portugal, Brazil, MLS and others) Goalscraper takes the upcoming games from TheSportsDB instead, matching both teams strictly; a game it can't match is skipped and listed under Notes on Coverage. Their picks settle when OpenFootAPI adds the results, which can take a few days. If OpenFootAPI starts listing a league's games itself (as it now does for Belgium), the TheSportsDB copies are dropped so nothing appears twice. Any others can't be scored: Coverage labels them "Results only" once 3 of their games have been played without being listed first, and the label goes as soon as OpenFootAPI lists their games in advance. Their results still feed the team ratings. Every Monday, Goalscraper also looks back 14 days for results that were added late.
     <h3>International pass mark</h3>Internationals have a pass mark 10 below each section's, because national teams play few games, which keeps their scores lower. The gap shrinks by 1 point for every 50 international games Goalscraper has predicted and settled, until internationals need the same mark as clubs, and it pauses while the model check flags internationals.
     <h3>Record</h3>Each section's tab shows its hit rate over the last 30 days and all time, how each score band and competition has done, and every settled pick by day. All results holds every result stored, with Goalscraper's scores for the games it rated, and the model check: forecast against actual for each competition, flagged when the gap is too big to be bad luck.
@@ -845,6 +850,7 @@ $("#scrim").onclick = () => menu(false);
 $("#sheet").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; page = b.dataset.go; menu(false); window.scrollTo(0, 0); render(); });
 document.addEventListener("click", e => {
   if (e.target.closest("[data-back]")) { page = null; render(); return; }
+  if (e.target.closest("[data-strength]")) { byStrength = !byStrength; keepScroll(); return; }
   if (e.target.closest("#fold")) { foldOpen = !foldOpen; render(); return; }
   const wb = e.target.closest("[data-when]"); if (wb) { when = wb.dataset.when; keepScroll(); return; }
   const cb = e.target.closest("[data-cday]"); if (cb) { comingDay = cb.dataset.cday; keepScroll(); return; }
