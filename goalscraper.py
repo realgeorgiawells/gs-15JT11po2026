@@ -812,6 +812,7 @@ class PredLog:
     def __init__(self, folder):
         self.folder = Path(folder)
         self.months, self.dirty = {}, set()
+        self.score_fixes = []           # TheSportsDB score that OpenFootAPI later gave differently
 
     def month_of(self, ts):
         return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m")
@@ -845,7 +846,8 @@ class PredLog:
         index = None
         for month, m in self.months.items():
             for fid, e in m.items():
-                if e.get("r") is not None or e["ts"] >= ref_ts:
+                check = e.get("src") == "tsdb" and isinstance(e.get("r"), list)   # settled from TheSportsDB's score
+                if (e.get("r") is not None and not check) or e["ts"] >= ref_ts:
                     continue
                 v = store.matches.get(fid)
                 if fid.startswith("tsdb_"):
@@ -856,6 +858,14 @@ class PredLog:
                             if w[7] == "finished" and w[5] is not None and not mid.startswith("tsdb_"):
                                 index[(w[0], w[3], w[4])].append((w[2], mid, w[5], w[6]))
                     hit = [x for x in index.get((v[0], v[3], v[4]), []) if abs(x[0] - v[2]) <= 36 * 3600] if v else []
+                    if check:
+                        if hit:
+                            ofa = [hit[0][2], hit[0][3]]
+                            if ofa != e["r"]:
+                                self.score_fixes.append(f"{e['h']} v {e['a']}: TheSportsDB had {e['r'][0]}-{e['r'][1]}, OpenFootAPI {ofa[0]}-{ofa[1]} (used OpenFootAPI's)")
+                            e["r"], e["m"], e["src"] = ofa, hit[0][1], "openfoot"
+                            self.dirty.add(month)
+                        continue
                     if hit:
                         e["r"], e["m"] = [hit[0][2], hit[0][3]], hit[0][1]
                     elif e["ts"] < ref_ts - 14 * 86400:
@@ -871,6 +881,32 @@ class PredLog:
                 else:
                     continue
                 self.dirty.add(month)
+
+    def settle_from_tsdb(self, tsdb, comps, ref_ts):
+        """Games listed by TheSportsDB (results-only leagues on OpenFootAPI): take the final score from TheSportsDB
+        once the game is over, instead of waiting days for OpenFootAPI. Checked against OpenFootAPI's later."""
+        lid = {c["no"]: c.get("tsdb_id") for c in comps}
+        want = defaultdict(dict)                       # (league, UTC date) -> {event id: entry}
+        for m in self.months.values():
+            for fid, e in m.items():
+                if fid.startswith("tsdb_") and e.get("r") is None and ref_ts - 14 * 86400 <= e["ts"] <= ref_ts - 9000 \
+                        and lid.get(e["c"]):
+                    d = datetime.fromtimestamp(e["ts"], timezone.utc).date().isoformat()
+                    want[(lid[e["c"]], d)][fid[5:]] = e
+        n = 0
+        for (league, d), entries in sorted(want.items()):
+            for ev in tsdb.day(league, d):
+                e = entries.get(str(ev.get("idEvent")))
+                if not e:
+                    continue
+                hs, as_, st = ev.get("intHomeScore"), ev.get("intAwayScore"), norm(ev.get("strStatus"))
+                done = st in ("match finished", "ft", "aet", "pen", "after extra time", "after penalties") \
+                    or (not st and e["ts"] <= ref_ts - 4 * 3600)
+                if done and str(hs).isdigit() and str(as_).isdigit():
+                    e["r"], e["src"] = [int(hs), int(as_)], "tsdb"
+                    self.dirty.add(self.month_of(e["ts"]))
+                    n += 1
+        return n, len(want)
 
     def merge_feed_dupes(self, dupes):
         """A game predicted under both feeds' ids ({copy id: kept id}): keep one entry, under the kept id."""
@@ -1175,7 +1211,7 @@ class Build:
         for k, v in self.store.matches.items():
             if not k.startswith("tsdb_"):
                 listed[(v[0], v[3], v[4])].append(v[2])
-        for k in [k for k, v in self.store.matches.items() if k.startswith("tsdb_")
+        for k in [k for k, v in self.store.matches.items() if k.startswith("tsdb_") and v[2] > self.ref_ts
                   and any(abs(t - v[2]) <= 36 * 3600 for t in listed.get((v[0], v[3], v[4]), []))]:
             del self.store.matches[k]
             self.tsdb_dropped.add(k)
@@ -2029,6 +2065,18 @@ def gh_output(**kv):
                 fh.write(f"{k}={v}\n")
 
 
+def tsdb_settle(build, plog):
+    """Results-only leagues: settle finished games' picks from TheSportsDB's score (free, same key)."""
+    if not build.tsdb:
+        return
+    try:
+        n, q = plog.settle_from_tsdb(build.tsdb, build.comps, build.ref_ts)
+        if q:
+            print(f"  TheSportsDB scores: {n} games settled ({q} league-days looked up)")
+    except Exception as e:                              # never let this stop a run
+        print(f"  TheSportsDB scores skipped: {e}")
+
+
 def finish_feed_dupes(build, plog, archive):
     """Second-feed copies merged this run: remove them from the archive and the prediction log, save new links."""
     if build.feed_dupes:
@@ -2063,6 +2111,7 @@ def run_evening(api, build, store, plog, archive, tz, state, now_local, first_ar
     build.tidy_feeds()
     finish_feed_dupes(build, plog, archive)
     before = sum(1 for _, e in plog.entries() if e.get("r") is not None)
+    tsdb_settle(build, plog)
     plog.settle(store, build.ref_ts)
     settled = sum(1 for _, e in plog.entries() if e.get("r") is not None) - before
     gen = datetime.now(timezone.utc).isoformat()
@@ -2164,7 +2213,7 @@ def main(argv=None):
         ms.setdefault(k, v)
     build = Build(api, settings, comp_doc, store, ref, ms)
     tcfg = settings.get("thesportsdb") or {}
-    if tcfg.get("enabled", True) and mode == "full":
+    if tcfg.get("enabled", True) and mode in ("full", "evening"):
         if args.mock:
             from mockopenfoot import MockSportsDB
             build.tsdb = MockSportsDB(api)
@@ -2287,7 +2336,9 @@ def main(argv=None):
     for p in preds:
         if p["day"] <= log_until:            # today and tomorrow; later days are projections, re-scored each morning
             plog.put(p["fid"], log_entry(p))
+    tsdb_settle(build, plog)
     plog.settle(store, build.ref_ts)
+    build.notes += plog.score_fixes
     cal = Calibrator(ms, plog, build.ref_ts, print)
     if settings.get("self_adjust", True):
         settled = sum(1 for _, e in plog.entries(build.ref_ts - 365 * 86400, build.ref_ts) if isinstance(e.get("r"), list))

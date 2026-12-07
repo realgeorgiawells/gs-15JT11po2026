@@ -91,8 +91,7 @@ beforehand. For those with a `tsdb_id` in `config/competitions.json` (Scotland, 
 Brazil, Argentina, Denmark, Austria, Mexico, Poland, Serie B, Segunda, Ligue 2, Ecuador, MLS, J-League, Norway and
 more), the upcoming games come from TheSportsDB's free API (about 40 requests a day, no key needed) and both teams are
 matched strictly to OpenFootAPI's names. A game that can't be matched is skipped and listed under Notes on Coverage;
-add the pair to `config/team_aliases.json` to fix it. Their picks settle when OpenFootAPI adds the results (up to 14
-days). Any other results-only competition is labelled "Results only" on Coverage.
+add the pair to `config/team_aliases.json` to fix it. Their picks settle from TheSportsDB's final score a couple of hours after the game (checked against OpenFootAPI's when it arrives; if they differ, OpenFootAPI's is used and the difference noted on Coverage). Any other results-only competition is labelled "Results only" on Coverage.
 
 ## Running it by hand
 
