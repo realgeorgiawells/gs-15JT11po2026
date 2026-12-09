@@ -1353,6 +1353,7 @@ class Build:
         if not only and not orphans:
             return 0
         targets = defaultdict(set)
+        played = Counter(t for v in M.values() if v[5] is not None for t in (v[3], v[4]))
         for k, v in M.items():
             if feed_of(k) not in SECOND_FEEDS:
                 continue
@@ -1373,6 +1374,12 @@ class Build:
                         targets[x].add((y, "same game"))
                     elif y in orphans and not cont(x):
                         targets[y].add((x, "same game"))      # main feed's broken European id -> the club's league id
+                    elif x != y and not cont(x) and not cont(y) and x.rsplit("_", 1)[-1] == y.rsplit("_", 1)[-1] \
+                            and x not in self.feed_links and y not in self.feed_links and loose_match(name(x), name(y)):
+                        # same club, two ids from different feeds (Univ. Craiova's league id, Universitatea Craiova's
+                        # cup id): the one with fewer results joins the other
+                        lo, hi = sorted((x, y), key=lambda t: (played[t], t))
+                        targets[lo].add((hi, "same game"))
         by_suffix = defaultdict(list)
         for t in main_ids - second_ids:
             by_suffix[t.rsplit("_", 1)[-1]].append(t)
