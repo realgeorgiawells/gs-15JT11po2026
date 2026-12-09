@@ -1312,6 +1312,12 @@ class Build:
                 alias[tid] = cands[0]
         feed = {k: v for k, v in {**self.feed_links, **self.feed_links_manual}.items() if v and v != k}
         alias = {**alias, **{k: alias.get(v, v) for k, v in feed.items()}}
+        for k in list(alias):                             # follow chains: Atl. Madrid (eur) -> Atl. Madrid -> Atletico Madrid
+            seen, v = {k}, alias[k]
+            while v in alias and v not in seen:
+                seen.add(v)
+                v = alias[v]
+            alias[k] = v
         self.store.team_alias = alias
         n = 0
         for v in self.store.matches.values():
@@ -1341,11 +1347,14 @@ class Build:
                 by_comp[v[0]].append(v)
         blocked = {k for k, v in self.feed_links_manual.items() if not v}
         only = second_ids - main_ids - set(self.feed_links) - blocked
-        if not only:
+        cont = lambda t: "_" in t and t.rsplit("_", 1)[1] in self.CONTINENTAL
+        # main-feed European ids with mangled names (team_bod_glimt_eur for Bodo/Glimt) that link to no league id
+        orphans = {t for t in main_ids - second_ids if cont(t)} - set(self.feed_links) - blocked
+        if not only and not orphans:
             return 0
         targets = defaultdict(set)
         for k, v in M.items():
-            if feed_of(k) not in SECOND_FEEDS or not ({v[3], v[4]} & only):
+            if feed_of(k) not in SECOND_FEEDS:
                 continue
             for w in by_comp.get(v[0], []):
                 if abs(w[2] - v[2]) > 3 * 3600:
@@ -1362,10 +1371,12 @@ class Build:
                 for x, y in pairs:
                     if x in only and y in main_ids:
                         targets[x].add((y, "same game"))
+                    elif y in orphans and not cont(x):
+                        targets[y].add((x, "same game"))      # main feed's broken European id -> the club's league id
         by_suffix = defaultdict(list)
         for t in main_ids - second_ids:
             by_suffix[t.rsplit("_", 1)[-1]].append(t)
-        for x in only:
+        for x in only - set(targets):
             if targets.get(x):
                 continue
             c = [y for y in by_suffix.get(x.rsplit("_", 1)[-1], []) if abbrev_match(name(x), name(y), short_first=True)]
