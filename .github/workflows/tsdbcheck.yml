@@ -1,0 +1,27 @@
+name: tsdb-check (temporary)
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'P'
+          import json, urllib.request, time
+          def get(u):
+              time.sleep(2.5)
+              try: return json.load(urllib.request.urlopen("https://www.thesportsdb.com/api/v1/json/123/"+u, timeout=30))
+              except Exception as e: return {"err": str(e)}
+          r = get("search_all_leagues.php?c=Czech%20Republic&s=Soccer")
+          ls = [(l.get("idLeague"), l.get("strLeague"), l.get("strCurrentSeason")) for l in (r.get("countries") or r.get("countrys") or [])]
+          print("LEAGUES", ls)
+          lid = next((l[0] for l in ls if "First" in (l[1] or "") or "1" in (l[1] or "")), ls[0][0] if ls else None)
+          print("USING", lid)
+          for d in ["2026-12-06","2026-11-29","2026-11-22","2026-10-04","2026-08-16","2026-07-19","2026-05-17","2026-03-08","2025-11-30","2025-08-10"]:
+              e = get(f"eventsday.php?d={d}&l={lid}").get("events") or []
+              print("DAY", d, len(e), [(x.get("strHomeTeam"), x.get("intHomeScore"), x.get("intAwayScore"), x.get("intAwayScore") is not None and x.get("strAwayTeam"), x.get("strStatus"), x.get("strTime")) for x in e][:3])
+          for d in ["2026-12-12","2026-12-13","2026-12-14"]:
+              e = get(f"eventsday.php?d={d}&l={lid}").get("events") or []
+              print("NEXT", d, [(x.get("idEvent"), x.get("strHomeTeam"), x.get("strAwayTeam"), x.get("strTime")) for x in e])
+          s = get(f"lookuptable.php?l={lid}&s=2026-2027").get("table") or []
+          print("TABLE", len(s), [(t.get("strTeam"), t.get("intPlayed")) for t in s][:20])
+          P
