@@ -796,7 +796,11 @@
    "kind": "league",
    "country": "Czech Republic",
    "strength": 64,
-   "openfoot_id": "comp_czech_first_league_cze"
+   "openfoot_id": "comp_czech_first_league_cze",
+   "tsdb_id": 4631,
+   "source": "thesportsdb",
+   "team_suffix": "cze",
+   "_about": "OpenFootAPI lists this league but has no data for it: fixtures, results and history all come from TheSportsDB (added 10 Dec 2026)."
   },
   {
    "no": 54,
@@ -909,22 +913,6 @@
    "country": "Cyprus",
    "strength": 55,
    "openfoot_id": "comp_first_division_cyp"
-  },
-  {
-   "no": 87,
-   "group": "More European leagues",
-   "name": "Czech First League",
-   "value": 55,
-   "prestige": 3,
-   "pool": "men_club",
-   "kind": "league",
-   "country": "Czech Republic",
-   "strength": 60,
-   "openfoot_id": "comp_czech_first_league_cze",
-   "tsdb_id": 4631,
-   "source": "thesportsdb",
-   "team_suffix": "cze",
-   "_about": "OpenFootAPI lists this league but has no data for it: fixtures, results and history all come from TheSportsDB (added 10 Dec 2026)."
   },
   {
    "no": 63,

@@ -1198,6 +1198,8 @@ class Build:
         return season_label(y if self.ref.month >= 7 else y - 1, False)
 
     def backfill(self, cid, season):
+        if cid in {c["openfoot_id"] for c in self.comps if c.get("source") == "thesportsdb" and c.get("openfoot_id")}:
+            return                    # no data on OpenFootAPI: TheSportsDB supplies this league (tsdb_only_results)
         key = f"{cid}|{season}"
         if key in self.store.backfilled:
             return
@@ -1222,8 +1224,11 @@ class Build:
                 continue
             cid, lid, sfx = c["openfoot_id"], c["tsdb_id"], c.get("team_suffix", "x")
             self.store.comps.setdefault(cid, {"name": c["name"], "country": c.get("country", "")})
-            self.store.seasons[cid] = cur
+            self.store.seasons[cid] = cur[:4] + "/" + cur[-2:]          # OpenFootAPI style, 2026/27
             state = self.store.backfilled.setdefault(f"tsdb:{lid}", {})
+            for v in self.store.matches.values():          # relabel results saved with TheSportsDB's season format
+                if v[0] == cid and "-" in str(v[1]):
+                    v[1] = v[1][:4] + "/" + v[1][-2:]
             added = 0
             for season in (prev, cur):
                 done = state.get(season, 0)
@@ -1247,7 +1252,7 @@ class Build:
                             upcoming = True
                             continue
                         mid = f"tsdb_{e.get('idEvent')}"
-                        rec = [cid, season, ts, h, a, int(hs), int(as_), "finished", f"Round {r}", True]
+                        rec = [cid, season[:4] + "/" + season[-2:], ts, h, a, int(hs), int(as_), "finished", f"Round {r}", True]
                         if self.store.matches.get(mid) != rec:
                             added += 1
                         self.store.matches[mid] = rec
