@@ -1589,7 +1589,8 @@ class Build:
             no = c["no"]
             cov = {"status": "no_games", "games": len(cands.get(no, [])), "note": ""}
             if self.tsdb_used.get(no):
-                cov["note"] = "Games from TheSportsDB, results from OpenFootAPI"
+                cov["note"] = ("Games, results and history from TheSportsDB (no data on OpenFootAPI)" if c.get("source") == "thesportsdb"
+                               else "Games from TheSportsDB, results from OpenFootAPI")
             self.cov[no] = cov
             if not self.comp_ids.get(no) and not c.get("virtual_of"):
                 cov["status"] = "not_available"
