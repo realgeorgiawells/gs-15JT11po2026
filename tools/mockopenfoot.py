@@ -226,6 +226,9 @@ class MockSportsDB:
     def __init__(self, api):
         self.api, self.used, self.errors = api, 0, []
 
+    def round(self, league_id, rnd, season):
+        return []
+
     def day(self, league_id, d):
         self.used += 1
         if league_id != self.LEAGUE:

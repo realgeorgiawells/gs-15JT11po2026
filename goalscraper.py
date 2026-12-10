@@ -405,6 +405,9 @@ class SportsDB:
     def day(self, league_id, d):
         return [e for e in ((self.get(f"eventsday.php?d={d}&l={league_id}") or {}).get("events") or []) if e]
 
+    def round(self, league_id, rnd, season):
+        return [e for e in ((self.get(f"eventsround.php?id={league_id}&r={rnd}&s={season}") or {}).get("events") or []) if e]
+
 
 TEAM_FILLER = {"fc", "cf", "sc", "ac", "afc", "cd", "ca", "club", "de", "sk", "fk", "if", "bk", "ff", "sv", "calcio",
                "the", "sad", "ec", "se", "cr", "us", "as", "rc", "kv", "krc", "fcv"}
@@ -1205,6 +1208,67 @@ class Build:
         if not got:
             self.notes.append(f"No finished games returned for {self.store.comp_name(cid)} {season}")
 
+    def tsdb_only_results(self):
+        """Leagues OpenFootAPI has no data for (source "thesportsdb" in competitions.json, e.g. the Czech First
+        League): results come from TheSportsDB round by round. First time: last season and this one (about 60
+        lookups); after that only the latest rounds. Teams get their own ids (team_<name>_<team_suffix>)."""
+        if not self.tsdb:
+            return
+        y, mo = self.ref.year, self.ref.month
+        cur = f"{y}-{y + 1}" if mo >= 7 else f"{y - 1}-{y}"
+        prev = f"{int(cur[:4]) - 1}-{cur[:4]}"
+        for c in self.comps:
+            if c.get("source") != "thesportsdb" or not c.get("tsdb_id") or not c.get("openfoot_id"):
+                continue
+            cid, lid, sfx = c["openfoot_id"], c["tsdb_id"], c.get("team_suffix", "x")
+            self.store.comps.setdefault(cid, {"name": c["name"], "country": c.get("country", "")})
+            self.store.seasons[cid] = cur
+            state = self.store.backfilled.setdefault(f"tsdb:{lid}", {})
+            added = 0
+            for season in (prev, cur):
+                done = state.get(season, 0)
+                if done == "done":
+                    continue
+                r, empty = max(1, done - 1), 0
+                while r <= 45 and empty < 2:
+                    evs = self.tsdb.round(lid, r, season)
+                    if not evs:
+                        empty += 1
+                        r += 1
+                        continue
+                    empty, upcoming = 0, False
+                    for e in evs:
+                        ts = tsdb_time(e)
+                        hs, as_, st = e.get("intHomeScore"), e.get("intAwayScore"), norm(e.get("strStatus"))
+                        if not ts or st in ("postponed", "cancelled", "abandoned", "pst", "canc"):
+                            continue
+                        h, a = (self.tsdb_team(e.get(k) or "", cid, c.get("country"), sfx) for k in ("strHomeTeam", "strAwayTeam"))
+                        if ts > self.ref_ts - 3 * 3600 or not (str(hs).isdigit() and str(as_).isdigit()):
+                            upcoming = True
+                            continue
+                        mid = f"tsdb_{e.get('idEvent')}"
+                        rec = [cid, season, ts, h, a, int(hs), int(as_), "finished", f"Round {r}", True]
+                        if self.store.matches.get(mid) != rec:
+                            added += 1
+                        self.store.matches[mid] = rec
+                    if upcoming:
+                        state[season] = r
+                        break
+                    state[season] = r
+                    r += 1
+                if season == prev and empty >= 2:
+                    state[season] = "done"
+            if added:
+                self.log(f"  {c['name']}: {added} results from TheSportsDB")
+        self.link_continental()        # European ids (team_jablonec_eur) -> the new league ids
+
+    def tsdb_team(self, name, cid, country, sfx):
+        tid = "team_" + "_".join(norm(name).split()) + "_" + sfx
+        prev = self.store.teams.get(tid)
+        if not prev or prev[1] != cid:
+            self.store.teams[tid] = [name, cid, country]
+        return self.store.team_alias.get(tid, tid)
+
     def drop_tsdb_duplicates(self):
         """Remove TheSportsDB games that OpenFootAPI now lists itself (same competition and teams, within 36 hours)."""
         listed = defaultdict(list)
@@ -1226,7 +1290,8 @@ class Build:
 
     def _add_tsdb_fixtures(self):
         old = self.ref_ts - 20 * 86400
-        for k in [k for k, v in self.store.matches.items() if k.startswith("tsdb_") and v[2] < old]:
+        only = {c["openfoot_id"] for c in self.comps if c.get("source") == "thesportsdb" and c.get("openfoot_id")}
+        for k in [k for k, v in self.store.matches.items() if k.startswith("tsdb_") and v[2] < old and v[0] not in only]:
             del self.store.matches[k]
         if not self.tsdb:
             return
@@ -1241,7 +1306,8 @@ class Build:
             if not events:
                 continue
             self.tsdb_leagues[c["no"]] = sorted({e.get("strLeague") or "?" for e in events})
-            self.backfill(cid, self.guess_season(cid))          # this league's results: team names and ratings
+            if c.get("source") != "thesportsdb":
+                self.backfill(cid, self.guess_season(cid))      # this league's results: team names and ratings
             since = self.ref_ts - 400 * 86400
             pool = {t: self.store.teams.get(t, [t])[0] for v in self.store.matches.values()
                     if v[0] == cid and v[2] >= since and not str(v[3]).startswith("tsdb") for t in (v[3], v[4])}
@@ -1484,6 +1550,7 @@ class Build:
         self.sweep(dates)
         self.store.last_sweep = today.isoformat()
         self.tidy_feeds()
+        self.tsdb_only_results()
         self.add_tsdb_fixtures()
 
         # 2) the window

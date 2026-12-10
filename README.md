@@ -40,6 +40,11 @@ learned from games both feeds list at the same kickoff or from an unambiguous sh
 each game is kept. Learned links are in `data/archive/team_links.json`; links made by hand (or `null` to stop one)
 go in `config/team_links.json`.
 
+**TheSportsDB only:** a competition with `"source": "thesportsdb"` in `config/competitions.json` (the Czech First
+League) has no data on OpenFootAPI at all, so its fixtures, results and history all come from TheSportsDB, round by
+round (about 60 free lookups the first time, 2-3 a day after). Its teams get their own ids (`team_<name>_cze`), and
+the clubs' European ids are linked to them.
+
 ## The app
 
 - **Selected / Easy Goals / Misses / Ballon d'Or / Raining Goals** (bottom bar): today's picks, with the next best below.
