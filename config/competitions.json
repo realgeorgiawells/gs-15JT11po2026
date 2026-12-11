@@ -72,7 +72,7 @@
   {
    "no": 6,
    "group": "Scotland",
-   "name": "Premiership",
+   "name": "Scottish Premiership",
    "value": 90,
    "prestige": 2,
    "pool": "men_club",
@@ -85,7 +85,7 @@
   {
    "no": 7,
    "group": "Scotland",
-   "name": "Championship",
+   "name": "Scottish Championship",
    "value": 70,
    "prestige": 6,
    "pool": "men_club",
@@ -101,7 +101,7 @@
   {
    "no": 8,
    "group": "Scotland",
-   "name": "League One",
+   "name": "Scottish League One",
    "value": 70,
    "prestige": 7,
    "pool": "men_club",
@@ -117,7 +117,7 @@
   {
    "no": 9,
    "group": "Scotland",
-   "name": "League Two",
+   "name": "Scottish League Two",
    "value": 70,
    "prestige": 8,
    "pool": "men_club",
