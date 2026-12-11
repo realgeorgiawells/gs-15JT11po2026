@@ -1,0 +1,22 @@
+name: tsdb-check (temporary)
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'P'
+          import json, urllib.request, urllib.parse, time
+          def get(u):
+              time.sleep(5)
+              try: return json.load(urllib.request.urlopen("https://www.thesportsdb.com/api/v1/json/123/"+u, timeout=30))
+              except Exception as e: return {"err": str(e)}
+          for names in [["The Spartans","Spartans"],["Edinburgh City","FC Edinburgh","Edinburgh"],["Stirling Albion"],["Dumbarton"],["Forfar Athletic","Forfar"],["Annan Athletic","Annan"]]:
+              for n in names:
+                  t = [x for x in (get("searchteams.php?t=" + urllib.parse.quote(n)).get("teams") or []) if x.get("strSport") == "Soccer" and x.get("strCountry") == "Scotland"]
+                  print("TEAM", n, [(x.get("idTeam"), x.get("strTeam"), x.get("strLeague"), x.get("idLeague")) for x in t][:3])
+                  if t:
+                      nxt = get(f"eventsnext.php?id={t[0]['idTeam']}").get("events") or []
+                      print("  NEXT", [(x.get("dateEvent"), x.get("idLeague"), x.get("strHomeTeam"), x.get("strAwayTeam")) for x in nxt])
+                      break
+          P
