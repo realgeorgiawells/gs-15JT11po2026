@@ -108,16 +108,11 @@
    "kind": "league",
    "country": "Scotland",
    "strength": 36,
-   "openfoot_id": null,
-   "watch": {
-    "name_patterns": [
-     "league one"
-    ],
-    "where": [
-     "scotland",
-     "_sco"
-    ]
-   }
+   "openfoot_id": "comp_scottish_league_one_sco",
+   "tsdb_id": 4669,
+   "source": "thesportsdb",
+   "team_suffix": "sco",
+   "_about": "Not on OpenFootAPI: everything from TheSportsDB (added 11 Dec 2026)."
   },
   {
    "no": 9,
@@ -138,7 +133,8 @@
      "scotland",
      "_sco"
     ]
-   }
+   },
+   "_about": "Scottish League Two: not on OpenFootAPI, and TheSportsDB's free key has no data for it (checked 11 Dec 2026)."
   },
   {
    "no": 10,
@@ -276,7 +272,11 @@
    "country": "Ireland",
    "strength": 44,
    "openfoot_id": "comp_premier_division_irl",
-   "tsdb_id": 4643
+   "tsdb_id": 4643,
+   "source": "thesportsdb",
+   "tsdb_season": "calendar",
+   "team_suffix": "irl",
+   "_about": "OpenFootAPI never returned results for it: everything from TheSportsDB, calendar-year seasons (11 Dec 2026)."
   },
   {
    "no": 21,
@@ -288,16 +288,12 @@
    "kind": "league",
    "country": "Ireland",
    "strength": 32,
-   "openfoot_id": null,
-   "watch": {
-    "name_patterns": [
-     "first division"
-    ],
-    "where": [
-     "ireland",
-     "_irl"
-    ]
-   }
+   "openfoot_id": "comp_first_division_irl",
+   "tsdb_id": 4757,
+   "source": "thesportsdb",
+   "tsdb_season": "calendar",
+   "team_suffix": "irl",
+   "_about": "Not on OpenFootAPI: everything from TheSportsDB, calendar-year seasons (added 11 Dec 2026)."
   },
   {
    "no": 22,

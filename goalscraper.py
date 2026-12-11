@@ -1233,14 +1233,18 @@ class Build:
         if not self.tsdb:
             return
         y, mo = self.ref.year, self.ref.month
-        cur = f"{y}-{y + 1}" if mo >= 7 else f"{y - 1}-{y}"
-        prev = f"{int(cur[:4]) - 1}-{cur[:4]}"
+        label = lambda s: s[:4] + "/" + s[-2:] if "-" in s else s      # OpenFootAPI style: 2026/27 or 2026
         for c in self.comps:
             if c.get("source") != "thesportsdb" or not c.get("tsdb_id") or not c.get("openfoot_id"):
                 continue
             cid, lid, sfx = c["openfoot_id"], c["tsdb_id"], c.get("team_suffix", "x")
+            if c.get("tsdb_season") == "calendar":            # leagues played within a year (League of Ireland: Feb-Oct)
+                cur, prev = str(y), str(y - 1)
+            else:
+                cur = f"{y}-{y + 1}" if mo >= 7 else f"{y - 1}-{y}"
+                prev = f"{int(cur[:4]) - 1}-{cur[:4]}"
             self.store.comps.setdefault(cid, {"name": c["name"], "country": c.get("country", "")})
-            self.store.seasons[cid] = cur[:4] + "/" + cur[-2:]          # OpenFootAPI style, 2026/27
+            self.store.seasons[cid] = label(cur)          # OpenFootAPI style, 2026/27
             state = self.store.backfilled.setdefault(f"tsdb:{lid}", {})
             for v in self.store.matches.values():          # relabel results saved with TheSportsDB's season format
                 if v[0] == cid and "-" in str(v[1]):
@@ -1269,7 +1273,7 @@ class Build:
                             upcoming = True
                             continue
                         mid = f"tsdb_{e.get('idEvent')}"
-                        rec = [cid, season[:4] + "/" + season[-2:], ts, h, a, int(hs), int(as_), "finished", f"Round {r}", True]
+                        rec = [cid, label(season), ts, h, a, int(hs), int(as_), "finished", f"Round {r}", True]
                         if self.store.matches.get(mid) != rec:
                             added += 1
                         self.store.matches[mid] = rec
