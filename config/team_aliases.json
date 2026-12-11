@@ -38,7 +38,8 @@
   "Raków Częstochowa": "Rakow"
  },
  "75": {
-  "Sporting de Gijón": "Sp Gijon"
+  "Sporting de Gijón": "Sp Gijon",
+  "Celta Fortuna": "Celta B"
  },
  "6": {
   "Heart of Midlothian": "Hearts"
@@ -47,5 +48,9 @@
   "Sporting CP": "Sp Lisbon",
   "Sporting Braga": "Sp Braga",
   "SC Braga": "Sp Braga"
+ },
+ "89": {
+  "Sepsi OSK": "Sepsi Sf. Gheorghe",
+  "Csíkszereda Miercurea Ciuc": "Csikszereda M. Ciuc"
  }
 }
