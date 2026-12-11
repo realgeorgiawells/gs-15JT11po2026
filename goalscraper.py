@@ -1244,6 +1244,7 @@ class Build:
             return
         y, mo = self.ref.year, self.ref.month
         label = lambda s: s[:4] + "/" + s[-2:] if "-" in s else s      # OpenFootAPI style: 2026/27 or 2026
+        budget = int(self.S.get("thesportsdb", {}).get("history_lookups_per_run", 60))   # first-time loads go in chunks
         for c in self.comps:
             if c.get("source") != "thesportsdb" or not c.get("tsdb_id") or not c.get("openfoot_id"):
                 continue
@@ -1273,6 +1274,9 @@ class Build:
                     continue
                 r, empty = max(1, done - 1), 0
                 while r <= 45 and empty < 2:
+                    if budget <= 0:
+                        break                               # the rest next run
+                    budget -= 1
                     evs = self.tsdb.round(lid, r, season)
                     if not evs:
                         empty += 1
@@ -1299,7 +1303,7 @@ class Build:
                         break
                     state[season] = r
                     r += 1
-                if season == prev and empty >= 2:
+                if season == prev and empty >= 2 and budget > 0:
                     state[season] = "done"
             if added:
                 self.log(f"  {c['name']}: {added} results from TheSportsDB")
