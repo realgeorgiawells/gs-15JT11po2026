@@ -1206,6 +1206,43 @@
    "strength": 34,
    "openfoot_id": "comp_cymru_premier_wal",
    "picks": false
+  },
+  {
+   "no": 87,
+   "group": "More European leagues",
+   "name": "NB I (Hungary)",
+   "value": 55,
+   "prestige": 3,
+   "pool": "men_club",
+   "kind": "league",
+   "country": "Hungary",
+   "strength": 56,
+   "openfoot_id": "comp_nb_1_hun"
+  },
+  {
+   "no": 88,
+   "group": "More European leagues",
+   "name": "Niké Liga (Slovakia)",
+   "value": 55,
+   "prestige": 3,
+   "pool": "men_club",
+   "kind": "league",
+   "country": "Slovakia",
+   "strength": 54,
+   "openfoot_id": "comp_nike_liga_svk"
+  },
+  {
+   "no": 89,
+   "group": "More European leagues",
+   "name": "Superliga (Romania)",
+   "value": 55,
+   "prestige": 3,
+   "pool": "men_club",
+   "kind": "league",
+   "country": "Romania",
+   "strength": 57,
+   "openfoot_id": "comp_superliga_ro",
+   "tsdb_id": 4691
   }
  ],
  "other_league_strength": {
