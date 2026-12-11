@@ -124,17 +124,23 @@
    "kind": "league",
    "country": "Scotland",
    "strength": 30,
-   "openfoot_id": null,
-   "watch": {
-    "name_patterns": [
-     "league two"
-    ],
-    "where": [
-     "scotland",
-     "_sco"
-    ]
-   },
-   "_about": "Scottish League Two: not on OpenFootAPI, and TheSportsDB's free key has no data for it (checked 11 Dec 2026)."
+   "openfoot_id": "comp_scottish_league_two_sco",
+   "_about": "Not on OpenFootAPI; TheSportsDB's free key locks league lookups, so each club's latest result and next game come club by club (ids: Stranraer, Clyde, Elgin, Kelty, Edinburgh City, Stirling, Dumbarton, Forfar; Spartans and Annan learned from their games). History up to 5 Dec 2026 from config/history (added 11 Dec 2026).",
+   "tsdb_id": 4670,
+   "source": "thesportsdb",
+   "tsdb_mode": "teams",
+   "tsdb_teams": [
+    134220,
+    134137,
+    138102,
+    140311,
+    138101,
+    138104,
+    134130,
+    134468
+   ],
+   "team_suffix": "sco",
+   "history_file": "config/history/scottish_league_two_2026-27.json"
   },
   {
    "no": 10,

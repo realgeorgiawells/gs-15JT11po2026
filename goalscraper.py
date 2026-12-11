@@ -405,6 +405,12 @@ class SportsDB:
     def day(self, league_id, d):
         return [e for e in ((self.get(f"eventsday.php?d={d}&l={league_id}") or {}).get("events") or []) if e]
 
+    def team_last(self, team_id):
+        return [e for e in ((self.get(f"eventslast.php?id={team_id}") or {}).get("results") or []) if e]
+
+    def team_next(self, team_id):
+        return [e for e in ((self.get(f"eventsnext.php?id={team_id}") or {}).get("events") or []) if e]
+
     def round(self, league_id, rnd, season):
         return [e for e in ((self.get(f"eventsround.php?id={league_id}&r={rnd}&s={season}") or {}).get("events") or []) if e]
 
@@ -861,6 +867,10 @@ class PredLog:
                             if w[7] == "finished" and w[5] is not None and not mid.startswith("tsdb_"):
                                 index[(w[0], w[3], w[4])].append((w[2], mid, w[5], w[6]))
                     hit = [x for x in index.get((v[0], v[3], v[4]), []) if abs(x[0] - v[2]) <= 36 * 3600] if v else []
+                    if not hit and v and v[7] == "finished" and v[5] is not None and not check:
+                        e["r"] = [v[5], v[6]]                       # TheSportsDB-only league: its own result
+                        self.dirty.add(month)
+                        continue
                     if check:
                         if hit:
                             ofa = [hit[0][2], hit[0][3]]
@@ -888,7 +898,7 @@ class PredLog:
     def settle_from_tsdb(self, tsdb, comps, ref_ts, store=None):
         """Games listed by TheSportsDB (results-only leagues on OpenFootAPI): take the final score from TheSportsDB
         once the game is over, instead of waiting days for OpenFootAPI. Checked against OpenFootAPI's later."""
-        lid = {c["no"]: c.get("tsdb_id") for c in comps}
+        lid = {c["no"]: c.get("tsdb_id") for c in comps if c.get("tsdb_mode") != "teams"}
         want = defaultdict(dict)                       # (league, UTC date) -> {event id: entry}
         for m in self.months.values():
             for fid, e in m.items():
@@ -1250,6 +1260,13 @@ class Build:
                 if v[0] == cid and "-" in str(v[1]):
                     v[1] = v[1][:4] + "/" + v[1][-2:]
             added = 0
+            if c.get("history_file"):
+                added += self.load_history(c, cid, sfx, label)
+            if c.get("tsdb_mode") == "teams":
+                added += self.tsdb_by_team(c, cid, lid, sfx, label(cur))
+                if added:
+                    self.log(f"  {c['name']}: {added} results from TheSportsDB / history file")
+                continue
             for season in (prev, cur):
                 done = state.get(season, 0)
                 if done == "done":
@@ -1287,6 +1304,57 @@ class Build:
             if added:
                 self.log(f"  {c['name']}: {added} results from TheSportsDB")
         self.link_continental()        # European ids (team_jablonec_eur) -> the new league ids
+
+    def load_history(self, c, cid, sfx, label):
+        """Results read once from public results pages, for a league whose history TheSportsDB's free key won't
+        give (Scottish League Two). Skipped where TheSportsDB has the same game."""
+        doc = load_json(ROOT / c["history_file"], {}) or {}
+        have = {(v[3], v[4]): v[2] for k, v in self.store.matches.items() if k.startswith("tsdb_") and v[0] == cid}
+        n = 0
+        for d, home, hg, ag, away in doc.get("results", []):
+            ts = int(datetime.fromisoformat(d + "T15:00:00+00:00").timestamp())
+            h, a = (self.tsdb_team(x, cid, c.get("country"), sfx) for x in (home, away))
+            mid = f"hist_{cid}_{d}_{h}_{a}"
+            if (h, a) in have and abs(have[(h, a)] - ts) <= 36 * 3600:
+                self.store.matches.pop(mid, None)
+                continue
+            rec = [cid, label(doc.get("season", "")), ts, h, a, int(hg), int(ag), "finished", "", True]
+            if self.store.matches.get(mid) != rec:
+                self.store.matches[mid] = rec
+                n += 1
+        return n
+
+    def tsdb_by_team(self, c, cid, lid, sfx, season):
+        """League lookups locked on the free key (Scottish League Two): each club's latest result and next game,
+        one club at a time. Club ids from config (tsdb_teams) plus any learned from their opponents."""
+        known = set(map(str, c.get("tsdb_teams", []))) | set(self.store.backfilled.get(f"tsdbteams:{lid}", []))
+        seen, n = set(), 0
+        for tid in sorted(known):
+            for e in self.tsdb.team_last(tid) + self.tsdb.team_next(tid):
+                if str(e.get("idLeague")) != str(lid) or e.get("idEvent") in seen:
+                    continue
+                seen.add(e.get("idEvent"))
+                known.update(str(e.get(k)) for k in ("idHomeTeam", "idAwayTeam") if e.get(k))
+                ts, st = tsdb_time(e), norm(e.get("strStatus"))
+                if not ts or st in ("postponed", "cancelled", "abandoned", "pst", "canc"):
+                    continue
+                h, a = (self.tsdb_team(e.get(k) or "", cid, c.get("country"), sfx) for k in ("strHomeTeam", "strAwayTeam"))
+                hs, as_ = e.get("intHomeScore"), e.get("intAwayScore")
+                rnd = f"Round {e['intRound']}" if str(e.get("intRound") or "").isdigit() else ""
+                mid = f"tsdb_{e.get('idEvent')}"
+                if str(hs).isdigit() and str(as_).isdigit() and ts <= self.ref_ts - 3 * 3600:
+                    rec = [cid, season, ts, h, a, int(hs), int(as_), "finished", rnd, True]
+                    for k in [k for k, v in self.store.matches.items() if k.startswith("hist_") and v[0] == cid
+                              and (v[3], v[4]) == (h, a) and abs(v[2] - ts) <= 36 * 3600]:
+                        del self.store.matches[k]            # the history file's copy of the same game
+                else:
+                    rec = [cid, season, ts, h, a, None, None, "scheduled", rnd, True]
+                    self.tsdb_used[c["no"]] += 1
+                if self.store.matches.get(mid) != rec:
+                    self.store.matches[mid] = rec
+                    n += 1
+        self.store.backfilled[f"tsdbteams:{lid}"] = sorted(known)
+        return n
 
     def tsdb_team(self, name, cid, country, sfx, current=True):
         tid = "team_" + "_".join(norm(name).split()) + "_" + sfx
