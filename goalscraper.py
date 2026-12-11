@@ -1395,15 +1395,37 @@ class Build:
             if not lid or not ids:
                 continue
             cid = ids[0]
-            events = [e for d in days for e in self.tsdb.day(lid, d)]
-            # the free key returns at most 3 games per league per day: fetch each round seen in full
-            rounds = {(str(e.get("strSeason") or ""), str(e.get("intRound") or "")) for e in events}
-            byid = {e.get("idEvent"): e for e in events}
-            for season, rd in sorted(rounds):
-                if season:
-                    self.store.backfilled[f"tsdbseason:{lid}"] = season
-                if season and rd.isdigit():
-                    byid.update({e.get("idEvent"): e for e in self.tsdb.round(lid, int(rd), season)})
+            # the free key returns at most 3 games per league per day, so fixtures come by round. Known round
+            # (from the last run): that round and the next, plus more while they're still before the window's end.
+            # Otherwise: day lookups to find the round, then the whole round.
+            byid, pos = {}, self.store.backfilled.get(f"tsdbround:{lid}")
+            if pos and c.get("tsdb_mode") != "teams":
+                season, rd = pos
+                for r in range(int(rd), int(rd) + 4):
+                    evs = self.tsdb.round(lid, r, season)
+                    byid.update({e.get("idEvent"): e for e in evs})
+                    if r > int(rd) and (not evs or min((tsdb_time(e) or 0) for e in evs) >= self.end_ts):
+                        break
+                if not any((t := tsdb_time(e)) and t >= self.ref_ts for e in byid.values()):
+                    byid, pos = {}, None                    # season rolled over or round lost: find it again
+                for d in days[:2]:                          # rearranged games from earlier rounds: today and tomorrow
+                    byid.update({e.get("idEvent"): e for e in self.tsdb.day(lid, d)})
+            if not pos:
+                events = [e for d in days for e in self.tsdb.day(lid, d)]
+                rounds = {(str(e.get("strSeason") or ""), str(e.get("intRound") or "")) for e in events}
+                byid = {e.get("idEvent"): e for e in events}
+                for season, rd in sorted(rounds):
+                    if season and rd.isdigit():
+                        byid.update({e.get("idEvent"): e for e in self.tsdb.round(lid, int(rd), season)})
+            for e in byid.values():
+                if e.get("strSeason"):
+                    self.store.backfilled[f"tsdbseason:{lid}"] = str(e["strSeason"])
+            # the earliest round with a game still to come (or played in the last day): where the next run starts
+            live = [(int(e["intRound"]), str(e.get("strSeason"))) for e in byid.values()
+                    if str(e.get("intRound") or "").isdigit() and e.get("strSeason") and (tsdb_time(e) or 0) >= self.ref_ts - 86400]
+            if live:
+                r0, s0 = min(live)
+                self.store.backfilled[f"tsdbround:{lid}"] = [s0, r0]
             events = [e for e in byid.values() if (t := tsdb_time(e)) and self.ref_ts <= t < self.end_ts]
             if not events:
                 continue
