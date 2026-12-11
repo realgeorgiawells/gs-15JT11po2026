@@ -885,7 +885,7 @@ class PredLog:
                     continue
                 self.dirty.add(month)
 
-    def settle_from_tsdb(self, tsdb, comps, ref_ts):
+    def settle_from_tsdb(self, tsdb, comps, ref_ts, store=None):
         """Games listed by TheSportsDB (results-only leagues on OpenFootAPI): take the final score from TheSportsDB
         once the game is over, instead of waiting days for OpenFootAPI. Checked against OpenFootAPI's later."""
         lid = {c["no"]: c.get("tsdb_id") for c in comps}
@@ -897,10 +897,26 @@ class PredLog:
                     d = datetime.fromtimestamp(e["ts"], timezone.utc).date().isoformat()
                     want[(lid[e["c"]], d)][fid[5:]] = e
         n = 0
+        # the free key's day lookup returns at most 3 games per league: fetch whole rounds (round number saved with
+        # each fixture, season name saved per league), and look the day up only for games without a known round
+        rounds, got = defaultdict(set), {}
+        for (league, d), entries in want.items():
+            for eid in entries:
+                v = (store.matches.get("tsdb_" + eid) if store else None) or []
+                rd = str(v[8] if len(v) > 8 else "").replace("Round ", "")
+                season = store.backfilled.get(f"tsdbseason:{league}") if store else None
+                if rd.isdigit() and season:
+                    rounds[(league, season)].add(int(rd))
+        for (league, season), rds in sorted(rounds.items()):
+            for rd in sorted(rds):
+                got.update({str(ev.get("idEvent")): ev for ev in tsdb.round(league, rd, season)})
         for (league, d), entries in sorted(want.items()):
-            for ev in tsdb.day(league, d):
+            evs = [got[k] for k in entries if k in got]
+            if len(evs) < len(entries):
+                evs += tsdb.day(league, d)
+            for ev in evs:
                 e = entries.get(str(ev.get("idEvent")))
-                if not e:
+                if not e or e.get("r") is not None:
                     continue
                 hs, as_, st = ev.get("intHomeScore"), ev.get("intAwayScore"), norm(ev.get("strStatus"))
                 done = st in ("match finished", "ft", "aet", "pen", "after extra time", "after penalties") \
@@ -1247,7 +1263,8 @@ class Build:
                         hs, as_, st = e.get("intHomeScore"), e.get("intAwayScore"), norm(e.get("strStatus"))
                         if not ts or st in ("postponed", "cancelled", "abandoned", "pst", "canc"):
                             continue
-                        h, a = (self.tsdb_team(e.get(k) or "", cid, c.get("country"), sfx) for k in ("strHomeTeam", "strAwayTeam"))
+                        h, a = (self.tsdb_team(e.get(k) or "", cid, c.get("country"), sfx, season == cur)
+                                for k in ("strHomeTeam", "strAwayTeam"))
                         if ts > self.ref_ts - 3 * 3600 or not (str(hs).isdigit() and str(as_).isdigit()):
                             upcoming = True
                             continue
@@ -1267,10 +1284,10 @@ class Build:
                 self.log(f"  {c['name']}: {added} results from TheSportsDB")
         self.link_continental()        # European ids (team_jablonec_eur) -> the new league ids
 
-    def tsdb_team(self, name, cid, country, sfx):
+    def tsdb_team(self, name, cid, country, sfx, current=True):
         tid = "team_" + "_".join(norm(name).split()) + "_" + sfx
         prev = self.store.teams.get(tid)
-        if not prev or prev[1] != cid:
+        if not prev or (current and prev[1] != cid):    # last season's division doesn't move a club's home league
             self.store.teams[tid] = [name, cid, country]
         return self.store.team_alias.get(tid, tid)
 
@@ -1307,7 +1324,15 @@ class Build:
                 continue
             cid = ids[0]
             events = [e for d in days for e in self.tsdb.day(lid, d)]
-            events = [e for e in events if (t := tsdb_time(e)) and self.ref_ts <= t < self.end_ts]
+            # the free key returns at most 3 games per league per day: fetch each round seen in full
+            rounds = {(str(e.get("strSeason") or ""), str(e.get("intRound") or "")) for e in events}
+            byid = {e.get("idEvent"): e for e in events}
+            for season, rd in sorted(rounds):
+                if season:
+                    self.store.backfilled[f"tsdbseason:{lid}"] = season
+                if season and rd.isdigit():
+                    byid.update({e.get("idEvent"): e for e in self.tsdb.round(lid, int(rd), season)})
+            events = [e for e in byid.values() if (t := tsdb_time(e)) and self.ref_ts <= t < self.end_ts]
             if not events:
                 continue
             self.tsdb_leagues[c["no"]] = sorted({e.get("strLeague") or "?" for e in events})
@@ -2161,7 +2186,7 @@ def tsdb_settle(build, plog):
     if not build.tsdb:
         return
     try:
-        n, q = plog.settle_from_tsdb(build.tsdb, build.comps, build.ref_ts)
+        n, q = plog.settle_from_tsdb(build.tsdb, build.comps, build.ref_ts, build.store)
         if q:
             print(f"  TheSportsDB scores: {n} games settled ({q} league-days looked up)")
     except Exception as e:                              # never let this stop a run

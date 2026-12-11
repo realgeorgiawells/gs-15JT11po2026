@@ -92,16 +92,11 @@
    "kind": "league",
    "country": "Scotland",
    "strength": 45,
-   "openfoot_id": null,
-   "watch": {
-    "name_patterns": [
-     "championship"
-    ],
-    "where": [
-     "scotland",
-     "_sco"
-    ]
-   }
+   "openfoot_id": "comp_scottish_championship_sco",
+   "tsdb_id": 4395,
+   "source": "thesportsdb",
+   "team_suffix": "sco",
+   "_about": "Not on OpenFootAPI: fixtures, results and history from TheSportsDB (added 11 Dec 2026). Team ids share the _sco suffix with the Premiership, so promoted/relegated clubs keep one history."
   },
   {
    "no": 8,
