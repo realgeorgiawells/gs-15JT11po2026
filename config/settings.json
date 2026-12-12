@@ -71,7 +71,8 @@
   "_about": "Free source of upcoming games for competitions where OpenFootAPI only has results (tsdb_id in competitions.json). Key 123 is TheSportsDB's free key; it allows about 30 requests a minute.",
   "enabled": true,
   "key": "123",
-  "seconds_between_requests": 3.0
+  "seconds_between_requests": 3.0,
+  "history_lookups_per_run": 100
  },
  "feed_fixes": {
   "_about": "OpenFootAPI's results-only feed files some leagues under the wrong competition. remap moves them to the right one; drop ignores copies of leagues already kept elsewhere. Only affects that feed (ids starting match_fd_). team_ids renames the club ids in a relabelled copy so the same club isn't counted twice.",
