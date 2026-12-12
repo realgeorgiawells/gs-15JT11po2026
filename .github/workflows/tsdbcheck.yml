@@ -1,0 +1,23 @@
+name: tsdb-check (temporary)
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'P'
+          import json, urllib.request, time
+          def get(u):
+              time.sleep(3)
+              try: return json.load(urllib.request.urlopen("https://www.thesportsdb.com/api/v1/json/123/"+u, timeout=30))
+              except Exception as e: return {"err": str(e)}
+          l = (get("lookupleague.php?id=4849").get("leagues") or [{}])[0]
+          print("LEAGUE", l.get("strLeague"), l.get("strCountry"), l.get("strCurrentSeason"))
+          for s in ("2026-2027", "2025-2026"):
+              for rd in (1, 9, 22):
+                  e = get(f"eventsround.php?id=4849&r={rd}&s={s}").get("events") or []
+                  print("ROUND", s, rd, len(e), [(x.get("dateEvent"), x.get("strHomeTeam"), x.get("intHomeScore"), x.get("intAwayScore"), x.get("strAwayTeam")) for x in e][:2])
+          for d in ("2026-12-13", "2026-12-14"):
+              e = get(f"eventsday.php?d={d}&l=4849").get("events") or []
+              print("DAY", d, len(e), [(x.get("strHomeTeam"), x.get("strAwayTeam"), x.get("intRound")) for x in e])
+          P
