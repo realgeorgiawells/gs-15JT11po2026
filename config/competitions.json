@@ -349,19 +349,11 @@
    "kind": "league",
    "country": "England",
    "strength": 85,
-   "openfoot_id": null,
-   "watch": {
-    "name_patterns": [
-     "women s super league",
-     "^wsl",
-     "super league women",
-     "fa wsl"
-    ],
-    "where": [
-     "england",
-     "_eng"
-    ]
-   }
+   "openfoot_id": "comp_wsl_eng",
+   "tsdb_id": 4849,
+   "source": "thesportsdb",
+   "team_suffix": "engw",
+   "_about": "Not on OpenFootAPI: everything from TheSportsDB 'English Womens Super League' (id found by the user, added 12 Dec 2026). Rated in its own women's pool."
   },
   {
    "no": 26,
