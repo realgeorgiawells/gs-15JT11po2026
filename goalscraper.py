@@ -1293,7 +1293,10 @@ class Build:
                         break
                     state[season] = r
                     r += 1
-                if season == prev and empty >= 2 and budget > 0:
+                # throttled lookups come back as empty rounds, not errors: only call a past season finished once
+                # a sensible number of rounds was found, otherwise try again next run
+                enough = 3 if c.get("kind") == "cup" else 10
+                if season == prev and empty >= 2 and budget > 0 and isinstance(state.get(season), int) and state[season] >= enough:
                     state[season] = "done"
             # cups: TheSportsDB files knockout rounds under special numbers (0, 16, 125, 150, 200...), not in order.
             # All of them once a week; on other runs only the ones that have had games.
