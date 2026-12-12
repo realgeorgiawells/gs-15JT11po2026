@@ -434,15 +434,11 @@
    "pool": "women_club",
    "kind": "cup",
    "country": "World",
-   "openfoot_id": null,
-   "watch": {
-    "name_patterns": [
-     "champions league women",
-     "women s champions league"
-    ],
-    "where": []
-   },
-   "_about": "TheSportsDB id 4889 has only the first qualifying round on the free key; the main stage isn't there (checked 12 Dec 2026)."
+   "openfoot_id": "comp_uefa_womens_champions_league",
+   "_about": "Not on OpenFootAPI: everything from TheSportsDB (id found by the user). Qualifiers and league phase share round numbers 1-6. Club ids use the European suffix so they link to the clubs' league ids (WSL). Added 12 Dec 2026.",
+   "tsdb_id": 4889,
+   "source": "thesportsdb",
+   "team_suffix": "eur"
   },
   {
    "no": 32,
@@ -453,14 +449,11 @@
    "pool": "women_club",
    "kind": "cup",
    "country": "World",
-   "openfoot_id": null,
-   "watch": {
-    "name_patterns": [
-     "europa cup"
-    ],
-    "where": []
-   },
-   "_about": "TheSportsDB id 5698 has only the first qualifying round on the free key; the main stage isn't there (checked 12 Dec 2026)."
+   "openfoot_id": "comp_uefa_womens_europa_cup",
+   "_about": "Not on OpenFootAPI: everything from TheSportsDB (id found by the user); all games so far under round 1. Added 12 Dec 2026.",
+   "tsdb_id": 5698,
+   "source": "thesportsdb",
+   "team_suffix": "eur"
   },
   {
    "no": 33,
