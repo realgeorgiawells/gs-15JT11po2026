@@ -1,0 +1,27 @@
+name: tsdb-check (temporary)
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'P'
+          import json, urllib.request, urllib.parse, time
+          def get(u):
+              time.sleep(3)
+              try: return json.load(urllib.request.urlopen("https://www.thesportsdb.com/api/v1/json/123/"+u, timeout=30))
+              except Exception as e: return {"err": str(e)}
+          for lid in (4889, 5698):
+              for rd in (2, 3, 4, 5, 6, 7, 8, 9, 32, 100, 125, 150, 200, 500):
+                  e = get(f"eventsround.php?id={lid}&r={rd}&s=2026-2027").get("events") or []
+                  if e: print("ROUND", lid, rd, len(e), [(x.get("dateEvent"), x.get("strHomeTeam"), x.get("intHomeScore"), x.get("intAwayScore"), x.get("strAwayTeam")) for x in e][:2])
+              print("DONE", lid)
+          for n in ("Arsenal WFC", "Chelsea Women"):
+              t = [x for x in (get("searchteams.php?t=" + urllib.parse.quote(n)).get("teams") or []) if x.get("strSport") == "Soccer"]
+              print("TEAM", n, [(x.get("idTeam"), x.get("strTeam"), x.get("strLeague")) for x in t][:2])
+              if t:
+                  tid = t[0]["idTeam"]
+                  for kind, key in (("eventslast", "results"), ("eventsnext", "events")):
+                      e = get(f"{kind}.php?id={tid}").get(key) or []
+                      print(" ", kind, [(x.get("dateEvent"), x.get("strLeague"), x.get("idLeague"), x.get("intRound"), x.get("strHomeTeam"), x.get("intHomeScore"), x.get("intAwayScore"), x.get("strAwayTeam")) for x in e])
+          P
