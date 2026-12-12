@@ -1472,7 +1472,12 @@ class Build:
             listed = {(v[3], v[4]) for k, v in self.store.matches.items()
                       if v[0] == cid and not k.startswith("tsdb_") and self.ref_ts - 86400 <= v[2] < self.end_ts + 86400}
             names = {n for e in events for n in (e.get("strHomeTeam") or "", e.get("strAwayTeam") or "")}
-            found = {n: match_team(n, pool, aliases) for n in names}
+            sfx = c.get("team_suffix") if c.get("source") == "thesportsdb" else None
+            found = {}
+            for n in names:
+                tid = "team_" + "_".join(norm(n).split()) + "_" + sfx if sfx else None
+                tid = self.store.team_alias.get(tid, tid)
+                found[n] = tid if tid in self.store.teams else match_team(n, pool, aliases)
             taken = Counter(t for t in found.values() if t)
             found = {n: (t if t and taken[t] == 1 else None) for n, t in found.items()}   # two names, one team: unsure
             for e in events:
@@ -1511,6 +1516,27 @@ class Build:
                       if tid in (v[3], v[4]) and not self.store.is_cup(v[0]))
         return cnt.most_common(1)[0][0] if cnt else None
 
+    def tsdb_name_variants(self):
+        """TheSportsDB spells some clubs differently from season to season ("SC Freiburg Women" then "Freiburg
+        Women"). In TheSportsDB-only leagues, ids with the same suffix and the same name (ignoring SC/FC etc.) are
+        one club: link them to the id used most recently."""
+        sfxs = {c["team_suffix"] for c in self.comps if c.get("source") == "thesportsdb" and c.get("team_suffix")}
+        sfxs -= set(self.CONTINENTAL)                     # European ids are linked to league ids separately
+        last = defaultdict(int)
+        for v in self.store.matches.values():
+            for t in (v[3], v[4]):
+                last[t] = max(last[t], v[2])
+        groups = defaultdict(list)
+        for tid, rec in self.store.teams.items():
+            if "_" in tid and tid.rsplit("_", 1)[1] in sfxs and rec and rec[0]:
+                groups[(tid.rsplit("_", 1)[1], team_key(rec[0]))].append(tid)
+        alias = {}
+        for ids in groups.values():
+            if len(ids) > 1:
+                keep = max(ids, key=lambda t: (last[t], t))
+                alias.update({t: keep for t in ids if t != keep})
+        return alias
+
     CONTINENTAL = ("eur", "asia", "sout", "conc", "afri", "ocea", "nort", "cent")
 
     def link_continental(self):
@@ -1533,7 +1559,7 @@ class Build:
             if len(cands) == 1:
                 alias[tid] = cands[0]
         feed = {k: v for k, v in {**self.feed_links, **self.feed_links_manual}.items() if v and v != k}
-        alias = {**alias, **{k: alias.get(v, v) for k, v in feed.items()}}
+        alias = {**alias, **self.tsdb_name_variants(), **{k: alias.get(v, v) for k, v in feed.items()}}
         for k in list(alias):                             # follow chains: Atl. Madrid (eur) -> Atl. Madrid -> Atletico Madrid
             seen, v = {k}, alias[k]
             while v in alias and v not in seen:

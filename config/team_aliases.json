@@ -1,56 +1,57 @@
 {
- "_about": "TheSportsDB name -> OpenFootAPI name, for teams the automatic matching can't pair. Keyed by competition number ('all' for any). Add a line here when Coverage lists a game as skipped.",
- "all": {},
- "15": {
-  "Union Saint-Gilloise": "St. Gilloise"
- },
- "17": {
-  "İstanbul Başakşehir": "Buyuksehyr"
- },
- "24": {
-  "Mito HollyHock": "Mito",
-  "Tokyo Verdy": "Verdy"
- },
- "64": {
-  "Athletico Paranaense": "Athletico-PR",
-  "Flamengo": "Flamengo RJ",
-  "Atlético Mineiro": "Atletico-MG"
- },
- "65": {
-  "Gimnasia y Esgrima de La Plata": "Gimnasia L.P.",
-  "Gimnasia y Esgrima de Mendoza": "Gimnasia Mendoza"
- },
- "66": {
-  "Pumas UNAM": "UNAM Pumas",
-  "Atletico de San Luis": "Atl. San Luis"
- },
- "55": {
-  "Hamarkameratene": "HamKam",
-  "KFUM-Kameratene Oslo": "KFUM Oslo"
- },
- "18": {
-  "AEK Athens": "AEK",
-  "OFI": "OFI Crete"
- },
- "58": {
-  "Zagłębie Lubin": "Zaglebie",
-  "Wisła Kraków": "Wisla",
-  "Raków Częstochowa": "Rakow"
- },
- "75": {
-  "Sporting de Gijón": "Sp Gijon",
-  "Celta Fortuna": "Celta B"
- },
- "6": {
-  "Heart of Midlothian": "Hearts"
- },
- "14": {
-  "Sporting CP": "Sp Lisbon",
-  "Sporting Braga": "Sp Braga",
-  "SC Braga": "Sp Braga"
- },
- "89": {
-  "Sepsi OSK": "Sepsi Sf. Gheorghe",
-  "Csíkszereda Miercurea Ciuc": "Csikszereda M. Ciuc"
- }
+  "_about": "TheSportsDB name -> OpenFootAPI name, for teams the automatic matching can't pair. Keyed by competition number ('all' for any). Add a line here when Coverage lists a game as skipped.",
+  "all": {},
+  "15": {
+    "Union Saint-Gilloise": "St. Gilloise"
+  },
+  "17": {
+    "İstanbul Başakşehir": "Buyuksehyr"
+  },
+  "24": {
+    "Mito HollyHock": "Mito",
+    "Tokyo Verdy": "Verdy",
+    "Urawa Red Diamonds": "Urawa Reds"
+  },
+  "64": {
+    "Athletico Paranaense": "Athletico-PR",
+    "Flamengo": "Flamengo RJ",
+    "Atlético Mineiro": "Atletico-MG"
+  },
+  "65": {
+    "Gimnasia y Esgrima de La Plata": "Gimnasia L.P.",
+    "Gimnasia y Esgrima de Mendoza": "Gimnasia Mendoza"
+  },
+  "66": {
+    "Pumas UNAM": "UNAM Pumas",
+    "Atletico de San Luis": "Atl. San Luis"
+  },
+  "55": {
+    "Hamarkameratene": "HamKam",
+    "KFUM-Kameratene Oslo": "KFUM Oslo"
+  },
+  "18": {
+    "AEK Athens": "AEK",
+    "OFI": "OFI Crete"
+  },
+  "58": {
+    "Zagłębie Lubin": "Zaglebie",
+    "Wisła Kraków": "Wisla",
+    "Raków Częstochowa": "Rakow"
+  },
+  "75": {
+    "Sporting de Gijón": "Sp Gijon",
+    "Celta Fortuna": "Celta B"
+  },
+  "6": {
+    "Heart of Midlothian": "Hearts"
+  },
+  "14": {
+    "Sporting CP": "Sp Lisbon",
+    "Sporting Braga": "Sp Braga",
+    "SC Braga": "Sp Braga"
+  },
+  "89": {
+    "Sepsi OSK": "Sepsi Sf. Gheorghe",
+    "Csíkszereda Miercurea Ciuc": "Csikszereda M. Ciuc"
+  }
 }
