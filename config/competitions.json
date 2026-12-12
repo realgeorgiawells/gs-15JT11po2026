@@ -1096,9 +1096,12 @@
    "pool": "men_club",
    "kind": "league",
    "country": "Portugal",
-   "strength": 58,
-   "openfoot_id": null,
-   "_note": "Not really on OpenFootAPI: its id held another league's results (National League / Spanish Segunda)."
+   "strength": 48,
+   "openfoot_id": "comp_liga_portugal_2_pt",
+   "tsdb_id": 4662,
+   "source": "thesportsdb",
+   "team_suffix": "pt",
+   "_about": "OpenFootAPI's id for this league carried other leagues' results (dropped in feed_fixes); everything from TheSportsDB 'Portuguese LigaPro' (added 12 Dec 2026)."
   },
   {
    "no": 78,
@@ -1240,6 +1243,23 @@
    "strength": 57,
    "openfoot_id": "comp_superliga_ro",
    "tsdb_id": 4691
+  },
+  {
+   "no": 90,
+   "group": "Second tiers",
+   "name": "Superettan (Sweden)",
+   "value": 45,
+   "prestige": 1,
+   "pool": "men_club",
+   "kind": "league",
+   "country": "Sweden",
+   "strength": 45,
+   "openfoot_id": "comp_superettan_se",
+   "tsdb_id": 4403,
+   "source": "thesportsdb",
+   "tsdb_season": "calendar",
+   "team_suffix": "se",
+   "_about": "Not on OpenFootAPI: everything from TheSportsDB, calendar-year seasons (Apr-Nov). Added 12 Dec 2026."
   }
  ],
  "other_league_strength": {
