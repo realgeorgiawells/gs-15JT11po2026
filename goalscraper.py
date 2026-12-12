@@ -1245,7 +1245,9 @@ class Build:
         y, mo = self.ref.year, self.ref.month
         label = lambda s: s[:4] + "/" + s[-2:] if "-" in s else s      # OpenFootAPI style: 2026/27 or 2026
         budget = int(self.S.get("thesportsdb", {}).get("history_lookups_per_run", 60))   # first-time loads go in chunks
-        for c in self.comps:
+        winter = mo in (11, 12, 1, 2)
+        # leagues in season load their history first (calendar-year leagues like the League of Ireland rest Nov-Feb)
+        for c in sorted(self.comps, key=lambda c: (winter and c.get("tsdb_season") == "calendar", -c.get("value", 0))):
             if c.get("source") != "thesportsdb" or not c.get("tsdb_id") or not c.get("openfoot_id"):
                 continue
             cid, lid, sfx = c["openfoot_id"], c["tsdb_id"], c.get("team_suffix", "x")
