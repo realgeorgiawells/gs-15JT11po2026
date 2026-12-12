@@ -449,6 +449,7 @@ def match_team(name, pool, aliases):
 # shorter team names and its own team ids (team_atl_madrid_es for team_atletico_madrid_es). Those ids are linked to
 # the main ones and the copies merged, keeping the main feed's copy.
 # ----------------------------------------------------------------------------------------------
+CUP_ROUND_CODES = (0, 16, 32, 64, 125, 150, 160, 170, 200, 300, 400, 500)   # TheSportsDB's knockout round numbers
 FEED_RANK = {"fmb": 0, "fd": 1, "olg": 2, "ls": 3}
 SECOND_FEEDS = ("ls",)
 TEAM_ABBR = {"utd": "united"}
@@ -1284,22 +1285,9 @@ class Build:
                         empty += 1
                         r += 1
                         continue
-                    empty, upcoming = 0, False
-                    for e in evs:
-                        ts = tsdb_time(e)
-                        hs, as_, st = e.get("intHomeScore"), e.get("intAwayScore"), norm(e.get("strStatus"))
-                        if not ts or st in ("postponed", "cancelled", "abandoned", "pst", "canc"):
-                            continue
-                        h, a = (self.tsdb_team(e.get(k) or "", cid, c.get("country"), sfx, season == cur)
-                                for k in ("strHomeTeam", "strAwayTeam"))
-                        if ts > self.ref_ts - 3 * 3600 or not (str(hs).isdigit() and str(as_).isdigit()):
-                            upcoming = True
-                            continue
-                        mid = f"tsdb_{e.get('idEvent')}"
-                        rec = [cid, label(season), ts, h, a, int(hs), int(as_), "finished", f"Round {r}", True]
-                        if self.store.matches.get(mid) != rec:
-                            added += 1
-                        self.store.matches[mid] = rec
+                    empty = 0
+                    n_new, upcoming = self.tsdb_results(evs, c, cid, sfx, label(season), season == cur, r)
+                    added += n_new
                     if upcoming:
                         state[season] = r
                         break
@@ -1307,9 +1295,44 @@ class Build:
                     r += 1
                 if season == prev and empty >= 2 and budget > 0:
                     state[season] = "done"
+            # cups: TheSportsDB files knockout rounds under special numbers (0, 16, 125, 150, 200...), not in order.
+            # All of them once a week; on other runs only the ones that have had games.
+            if c.get("kind") == "cup" and budget > 0:
+                ex = state.setdefault("extra:" + cur, {"known": [], "probed": ""})
+                weekly = not ex["probed"] or (self.ref.date() - date.fromisoformat(ex["probed"])).days >= 7
+                for code in (CUP_ROUND_CODES if weekly else ex["known"]):
+                    if budget <= 0:
+                        break
+                    budget -= 1
+                    evs = self.tsdb.round(lid, code, cur)
+                    if evs:
+                        if code not in ex["known"]:
+                            ex["known"].append(code)
+                        added += self.tsdb_results(evs, c, cid, sfx, label(cur), True, code)[0]
+                if weekly and budget > 0:
+                    ex["probed"] = self.ref.date().isoformat()
             if added:
                 self.log(f"  {c['name']}: {added} results from TheSportsDB")
         self.link_continental()        # European ids (team_jablonec_eur) -> the new league ids
+
+    def tsdb_results(self, evs, c, cid, sfx, season_label, current, rnd):
+        """Store a round's finished games as results; returns (new or changed, any still to be played)."""
+        n, upcoming = 0, False
+        for e in evs:
+            ts = tsdb_time(e)
+            hs, as_, st = e.get("intHomeScore"), e.get("intAwayScore"), norm(e.get("strStatus"))
+            if not ts or st in ("postponed", "cancelled", "abandoned", "pst", "canc"):
+                continue
+            h, a = (self.tsdb_team(e.get(k) or "", cid, c.get("country"), sfx, current) for k in ("strHomeTeam", "strAwayTeam"))
+            if ts > self.ref_ts - 3 * 3600 or not (str(hs).isdigit() and str(as_).isdigit()):
+                upcoming = True
+                continue
+            mid = f"tsdb_{e.get('idEvent')}"
+            rec = [cid, season_label, ts, h, a, int(hs), int(as_), "finished", f"Round {rnd}", True]
+            if self.store.matches.get(mid) != rec:
+                n += 1
+            self.store.matches[mid] = rec
+        return n, upcoming
 
     def load_history(self, c, cid, sfx, label):
         """Results read once from public results pages, for a league whose history TheSportsDB's free key won't
