@@ -1271,7 +1271,7 @@ class Build:
                 if added:
                     self.log(f"  {c['name']}: {added} results from TheSportsDB / history file")
                 continue
-            for season in (prev, cur):
+            for season in (cur, prev):                     # this season first: current clubs and this week's games
                 done = state.get(season, 0)
                 if done == "done":
                     continue
