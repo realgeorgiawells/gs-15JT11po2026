@@ -441,7 +441,8 @@
      "women s champions league"
     ],
     "where": []
-   }
+   },
+   "_about": "TheSportsDB id 4889 has only the first qualifying round on the free key; the main stage isn't there (checked 12 Dec 2026)."
   },
   {
    "no": 32,
@@ -458,7 +459,8 @@
      "europa cup"
     ],
     "where": []
-   }
+   },
+   "_about": "TheSportsDB id 5698 has only the first qualifying round on the free key; the main stage isn't there (checked 12 Dec 2026)."
   },
   {
    "no": 33,
@@ -1252,6 +1254,23 @@
    "tsdb_season": "calendar",
    "team_suffix": "se",
    "_about": "Not on OpenFootAPI: everything from TheSportsDB, calendar-year seasons (Apr-Nov). Added 12 Dec 2026."
+  },
+  {
+   "no": 91,
+   "group": "Women's domestic",
+   "name": "NWSL (USA)",
+   "value": 60,
+   "prestige": 1,
+   "pool": "women_club",
+   "kind": "league",
+   "country": "United States",
+   "strength": 80,
+   "openfoot_id": "comp_nwsl_usa",
+   "tsdb_id": 4521,
+   "source": "thesportsdb",
+   "tsdb_season": "calendar",
+   "team_suffix": "usaw",
+   "_about": "Not on OpenFootAPI: everything from TheSportsDB (id found by the user), calendar-year seasons (Mar-Nov). Added 12 Dec 2026."
   }
  ],
  "other_league_strength": {
