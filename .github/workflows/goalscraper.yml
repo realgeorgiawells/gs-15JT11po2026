@@ -34,7 +34,11 @@ jobs:
     outputs:
       ran: ${{ steps.build.outputs.ran }}
     steps:
+      # The latest commit, not the one current when the run was triggered: a run that waited in the queue behind
+      # another must see that run's saved data (or it repeats the day's run and can't save its own).
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v6
         with:
