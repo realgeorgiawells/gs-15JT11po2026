@@ -1150,6 +1150,26 @@
    "_note": "Not on OpenFootAPI. Games from TheSportsDB, matched to the clubs' league teams (no history of its own)."
   },
   {
+   "no": 98,
+   "group": "Domestic cups",
+   "name": "EFL Trophy",
+   "value": 60,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "England",
+   "openfoot_id": "comp_efl_trophy_eng",
+   "tsdb_id": 4847,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "comp_championship_eng",
+    "comp_league_one_eng",
+    "comp_league_two_eng",
+    "comp_ligapro_ecu"
+   ],
+   "_note": "Not on OpenFootAPI. Games from TheSportsDB, matched to the clubs' league teams. Games against Premier League U21 sides are skipped (no data for those teams)."
+  },
+  {
    "no": 80,
    "group": "Domestic cups",
    "name": "DFB Pokal",
