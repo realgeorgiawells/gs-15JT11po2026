@@ -1252,6 +1252,10 @@ class Build:
             if c.get("source") != "thesportsdb" or not c.get("tsdb_id") or not c.get("openfoot_id"):
                 continue
             cid, lid, sfx = c["openfoot_id"], c["tsdb_id"], c.get("team_suffix", "x")
+            if c.get("tsdb_match"):                        # a cup of clubs already known from their leagues (EFL Cup):
+                self.store.comps.setdefault(cid, {"name": c["name"], "country": c.get("country", "")})
+                self.store.seasons.setdefault(cid, label(f"{y}-{y + 1}" if mo >= 7 else f"{y - 1}-{y}"))
+                continue                                   # no history of its own, games matched to league teams
             if c.get("tsdb_season") == "calendar":            # leagues played within a year (League of Ireland: Feb-Oct)
                 cur, prev = str(y), str(y - 1)
             else:
@@ -1472,7 +1476,12 @@ class Build:
             listed = {(v[3], v[4]) for k, v in self.store.matches.items()
                       if v[0] == cid and not k.startswith("tsdb_") and self.ref_ts - 86400 <= v[2] < self.end_ts + 86400}
             names = {n for e in events for n in (e.get("strHomeTeam") or "", e.get("strAwayTeam") or "")}
-            sfx = c.get("team_suffix") if c.get("source") == "thesportsdb" else None
+            sfx = c.get("team_suffix") if c.get("source") == "thesportsdb" and not c.get("tsdb_match") else None
+            if c.get("tsdb_match"):                        # clubs from these leagues (EFL Cup: the English leagues)
+                within = set(c["tsdb_match"])
+                pool = {t: self.store.teams.get(t, [t])[0] for v in self.store.matches.values()
+                        if v[0] in within and v[2] >= since and not str(v[3]).startswith("tsdb") for t in (v[3], v[4])}
+                pool.update({t: v[0] for t, v in self.store.teams.items() if v[1] in within})
             found = {}
             for n in names:
                 tid = "team_" + "_".join(norm(n).split()) + "_" + sfx if sfx else None

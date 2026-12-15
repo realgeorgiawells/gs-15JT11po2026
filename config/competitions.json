@@ -1114,6 +1114,26 @@
    "openfoot_id": "comp_fa_cup_eng"
   },
   {
+   "no": 96,
+   "group": "Domestic cups",
+   "name": "EFL Cup",
+   "value": 75,
+   "prestige": 6,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "England",
+   "openfoot_id": "comp_efl_cup_eng",
+   "tsdb_id": 4570,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "comp_premier_league_eng",
+    "comp_championship_eng",
+    "comp_league_one_eng",
+    "comp_league_two_eng"
+   ],
+   "_note": "Not on OpenFootAPI. Games from TheSportsDB, matched to the clubs' league teams (no history of its own)."
+  },
+  {
    "no": 80,
    "group": "Domestic cups",
    "name": "DFB Pokal",
