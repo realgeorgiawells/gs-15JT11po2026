@@ -356,6 +356,22 @@
    "_about": "Not on OpenFootAPI: everything from TheSportsDB 'English Womens Super League' (id found by the user, added 12 Dec 2026). Rated in its own women's pool."
   },
   {
+   "no": 97,
+   "group": "Women's domestic",
+   "name": "Women's Championship (WSL 2, England)",
+   "value": 70,
+   "prestige": 2,
+   "pool": "women_club",
+   "kind": "league",
+   "country": "England",
+   "strength": 60,
+   "openfoot_id": "comp_wsl2_eng",
+   "tsdb_id": 5212,
+   "source": "thesportsdb",
+   "team_suffix": "engw",
+   "_about": "Not on OpenFootAPI: everything from TheSportsDB 'English Womens Super League 2' (id 5212, given by the user, added 15 Dec 2026). Same team ids as the WSL, so promoted and relegated clubs carry their results."
+  },
+  {
    "no": 26,
    "group": "Women's domestic",
    "name": "League of Ireland Women's Premier Division",
