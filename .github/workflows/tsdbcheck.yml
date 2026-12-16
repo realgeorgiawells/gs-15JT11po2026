@@ -4,27 +4,20 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - env:
-          OPENFOOT_API_KEY: ${{ secrets.OPENFOOT_API_KEY }}
-        run: |
+      - run: |
           python3 - <<'P'
-          import os, json, urllib.request, time, goalscraper as g
-          api = g.OpenFoot(os.environ["OPENFOOT_API_KEY"])
-          for c in api.get_all("competitions"):
-              s = json.dumps(c).lower()
-              if any(w in s for w in ("belgi", "turk", "greece", "greek")): print("OF", json.dumps(c)[:250])
+          import json, urllib.request, time
           def get(u):
               for i in range(3):
                   time.sleep(3)
                   try:
                       r = json.load(urllib.request.urlopen("https://www.thesportsdb.com/api/v1/json/123/"+u, timeout=30))
-                      if r: return r
+                      if r and r.get("events") is not None: return r
                   except Exception: pass
                   time.sleep(10)
               return {}
-          for c in ("Belgium", "Turkey", "Greece"):
-              for L in get("search_all_leagues.php?s=Soccer&c=" + c).get("countries") or []:
-                  print("TSDB", c, L.get("idLeague"), L.get("strLeague"), L.get("strCurrentSeason"), L.get("strGender"))
-          print("REQUESTS", api.used)
+          for lid in (4623, 4676, 4640):
+              for r in (1, 10, 15, 16, 17, 18):
+                  e = get(f"eventsround.php?id={lid}&r={r}&s=2026-2027").get("events") or []
+                  print("R", lid, r, len(e), sorted({x.get("dateEvent") for x in e})[:2], sorted({x.get("dateEvent") for x in e})[-1:], [(x.get("strHomeTeam"), x.get("strAwayTeam"), x.get("intHomeScore")) for x in e][:2])
           P
