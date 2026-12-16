@@ -1479,6 +1479,9 @@ class Build:
             sfx = c.get("team_suffix") if c.get("source") == "thesportsdb" and not c.get("tsdb_match") else None
             if c.get("tsdb_match"):                        # clubs from these leagues (EFL Cup: the English leagues)
                 within = set(c["tsdb_match"])
+                if "country" in within:                    # a national cup: the clubs of this country's leagues
+                    within = {x["openfoot_id"] for x in self.comps if x.get("openfoot_id") and x.get("kind") != "cup"
+                              and x.get("country") == c.get("country") and x.get("pool") == c["pool"]}
                 if "*" in within:                          # any club in this pool's leagues (Intercontinental Cup)
                     within = {k for k in {v[0] for v in self.store.matches.values()} | {v[1] for v in self.store.teams.values()}
                               if k and self.pool_of(k) == c["pool"] and not self.store.is_cup(k)}
