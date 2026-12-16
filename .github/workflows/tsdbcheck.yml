@@ -3,22 +3,24 @@ on: workflow_dispatch
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - run: |
-          python3 - <<'P'
-          import json, urllib.request, urllib.parse, time
+          python3 -u - <<'P'
+          import json, urllib.request, time
           def get(u):
-              for i in range(3):
-                  time.sleep(3)
+              for i in range(4):
+                  time.sleep(2.1)
                   try:
                       r = json.load(urllib.request.urlopen("https://www.thesportsdb.com/api/v1/json/123/"+u, timeout=30))
-                      if r: return r
-                  except Exception as e: err = e
-                  time.sleep(10)
+                      if r and (r.get("leagues") is not None): return r
+                  except Exception: pass
+                  time.sleep(15)
               return {}
-          for c in ["Scotland","Portugal","Belgium","Netherlands","Turkey","Greece","Sweden","Ireland","USA","Australia","Japan","Czech Republic","Denmark","Norway","Austria","Switzerland","Poland","Israel","Croatia","Serbia","Cyprus","Ukraine","Argentina","Mexico","Saudi Arabia","South Korea","Colombia","Ecuador","Uruguay","Chile","Northern Ireland","Wales","Hungary","Slovakia","Romania","Germany","Spain","Italy","France","England","Brazil"]:
-              ls = get("search_all_leagues.php?s=Soccer&c=" + urllib.parse.quote(c)).get("countries") or []
-              cups = [(L.get("idLeague"), L.get("strLeague"), L.get("strCurrentSeason"), L.get("strGender")) for L in ls
-                      if any(w in (L.get("strLeague","") + " " + (L.get("strLeagueAlternate") or "")).lower() for w in ("cup","pokal","beker","coupe","copa","coppa","taça","taca","kupa","cupen","pokalen","cupa","kup","puchar","beker","shield","trophy"))]
-              print("C", c, len(ls), cups)
+          W = ("cup","pokal","beker","coupe","copa","coppa","taça","taca","kupa","cupen","pokalen","cupa","kup","puchar","shield","trophy","türkiye","ziraat")
+          for i in list(range(4480, 5000)) + list(range(5100, 6000)):
+              L = (get(f"lookupleague.php?id={i}").get("leagues") or [None])[0]
+              if L and L.get("strSport") == "Soccer":
+                  n = (L.get("strLeague","") + " / " + (L.get("strLeagueAlternate") or "")).lower()
+                  if any(w in n for w in W): print("L", i, L.get("strLeague"), "|", L.get("strCountry"), "|", L.get("strGender"), "|", L.get("strCurrentSeason"))
           P
