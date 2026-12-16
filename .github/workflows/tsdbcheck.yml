@@ -1,0 +1,24 @@
+name: tsdb-check (temporary)
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'P'
+          import json, urllib.request, urllib.parse, time
+          def get(u):
+              for i in range(3):
+                  time.sleep(3)
+                  try:
+                      r = json.load(urllib.request.urlopen("https://www.thesportsdb.com/api/v1/json/123/"+u, timeout=30))
+                      if r: return r
+                  except Exception as e: err = e
+                  time.sleep(10)
+              return {}
+          for c in ["Scotland","Portugal","Belgium","Netherlands","Turkey","Greece","Sweden","Ireland","USA","Australia","Japan","Czech Republic","Denmark","Norway","Austria","Switzerland","Poland","Israel","Croatia","Serbia","Cyprus","Ukraine","Argentina","Mexico","Saudi Arabia","South Korea","Colombia","Ecuador","Uruguay","Chile","Northern Ireland","Wales","Hungary","Slovakia","Romania","Germany","Spain","Italy","France","England","Brazil"]:
+              ls = get("search_all_leagues.php?s=Soccer&c=" + urllib.parse.quote(c)).get("countries") or []
+              cups = [(L.get("idLeague"), L.get("strLeague"), L.get("strCurrentSeason"), L.get("strGender")) for L in ls
+                      if any(w in (L.get("strLeague","") + " " + (L.get("strLeagueAlternate") or "")).lower() for w in ("cup","pokal","beker","coupe","copa","coppa","taça","taca","kupa","cupen","pokalen","cupa","kup","puchar","beker","shield","trophy"))]
+              print("C", c, len(ls), cups)
+          P
