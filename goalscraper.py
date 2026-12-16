@@ -1479,9 +1479,14 @@ class Build:
             sfx = c.get("team_suffix") if c.get("source") == "thesportsdb" and not c.get("tsdb_match") else None
             if c.get("tsdb_match"):                        # clubs from these leagues (EFL Cup: the English leagues)
                 within = set(c["tsdb_match"])
-                pool = {t: self.store.teams.get(t, [t])[0] for v in self.store.matches.values()
+                if "*" in within:                          # any club in this pool's leagues (Intercontinental Cup)
+                    within = {k for k in {v[0] for v in self.store.matches.values()} | {v[1] for v in self.store.teams.values()}
+                              if k and self.pool_of(k) == c["pool"] and not self.store.is_cup(k)}
+                al = self.store.team_alias
+                pool = {al.get(t, t): self.store.teams.get(al.get(t, t), self.store.teams.get(t, [t]))[0]
+                        for v in self.store.matches.values()
                         if v[0] in within and v[2] >= since and not str(v[3]).startswith("tsdb") for t in (v[3], v[4])}
-                pool.update({t: v[0] for t, v in self.store.teams.items() if v[1] in within})
+                pool.update({al.get(t, t): v[0] for t, v in self.store.teams.items() if v[1] in within})
             found = {}
             for n in names:
                 tid = "team_" + "_".join(norm(n).split()) + "_" + sfx if sfx else None

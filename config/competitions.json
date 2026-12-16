@@ -1170,6 +1170,23 @@
    "_note": "Not on OpenFootAPI. Games from TheSportsDB, matched to the clubs' league teams. Games against Premier League U21 sides are skipped (no data for those teams)."
   },
   {
+   "no": 99,
+   "group": "Club competitions in other confederations",
+   "name": "FIFA Intercontinental Cup",
+   "value": 85,
+   "prestige": 4,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "World",
+   "openfoot_id": "comp_fifa_intercontinental_cup",
+   "tsdb_id": 5696,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "*"
+   ],
+   "_note": "Not on OpenFootAPI. Games from TheSportsDB (5696), each club matched to its league team anywhere in the men's club pool."
+  },
+  {
    "no": 80,
    "group": "Domestic cups",
    "name": "DFB Pokal",
