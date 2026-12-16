@@ -3,7 +3,10 @@ on: workflow_dispatch
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        start: [4916, 5100, 5190, 5280, 5370, 5460, 5550, 5640, 5730, 5820, 5910]
     steps:
       - run: |
           python3 -u - <<'P'
@@ -18,7 +21,9 @@ jobs:
                   time.sleep(15)
               return {}
           W = ("cup","pokal","beker","coupe","copa","coppa","taça","taca","kupa","cupen","pokalen","cupa","kup","puchar","shield","trophy","türkiye","ziraat")
-          for i in list(range(4480, 5000)) + list(range(5100, 6000)):
+          s = ${{ matrix.start }}
+          end = 5000 if s == 4916 else min(s + 90, 6000)
+          for i in range(s, end):
               L = (get(f"lookupleague.php?id={i}").get("leagues") or [None])[0]
               if L and L.get("strSport") == "Soccer":
                   n = (L.get("strLeague","") + " / " + (L.get("strLeagueAlternate") or "")).lower()
