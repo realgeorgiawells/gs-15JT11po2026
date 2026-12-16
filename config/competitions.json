@@ -1242,6 +1242,592 @@
    "openfoot_id": "comp_copa_do_brasil_bra"
   },
   {
+   "no": 100,
+   "group": "Domestic cups",
+   "name": "Scottish Cup",
+   "value": 70,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Scotland",
+   "openfoot_id": "comp_scottish_cup_cup_tsdb",
+   "tsdb_id": 4723,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 101,
+   "group": "Domestic cups",
+   "name": "Scottish League Cup",
+   "value": 65,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Scotland",
+   "openfoot_id": "comp_scottish_league_cup_cup_tsdb",
+   "tsdb_id": 4888,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 102,
+   "group": "Domestic cups",
+   "name": "Scottish Challenge Cup",
+   "value": 55,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Scotland",
+   "openfoot_id": "comp_scottish_challenge_cup_cup_tsdb",
+   "tsdb_id": 5939,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 103,
+   "group": "Domestic cups",
+   "name": "Taça de Portugal",
+   "value": 70,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Portugal",
+   "openfoot_id": "comp_ta_a_de_portugal_cup_tsdb",
+   "tsdb_id": 4510,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 104,
+   "group": "Domestic cups",
+   "name": "Taça da Liga (Portugal)",
+   "value": 65,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Portugal",
+   "openfoot_id": "comp_ta_a_da_liga_portugal_cup_tsdb",
+   "tsdb_id": 4509,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 105,
+   "group": "Domestic cups",
+   "name": "Belgian Cup",
+   "value": 65,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Belgium",
+   "openfoot_id": "comp_belgian_cup_cup_tsdb",
+   "tsdb_id": 5831,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 106,
+   "group": "Domestic cups",
+   "name": "KNVB Beker (Netherlands)",
+   "value": 70,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Netherlands",
+   "openfoot_id": "comp_knvb_beker_netherlands_cup_tsdb",
+   "tsdb_id": 4902,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 107,
+   "group": "Domestic cups",
+   "name": "Turkish Cup",
+   "value": 65,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Turkey",
+   "openfoot_id": "comp_turkish_cup_cup_tsdb",
+   "tsdb_id": 4960,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 108,
+   "group": "Domestic cups",
+   "name": "Greek Cup",
+   "value": 65,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Greece",
+   "openfoot_id": "comp_greek_cup_cup_tsdb",
+   "tsdb_id": 5830,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 109,
+   "group": "Domestic cups",
+   "name": "Svenska Cupen (Sweden)",
+   "value": 60,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Sweden",
+   "openfoot_id": "comp_svenska_cupen_sweden_cup_tsdb",
+   "tsdb_id": 4756,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 110,
+   "group": "Domestic cups",
+   "name": "FAI Cup (Ireland)",
+   "value": 60,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Ireland",
+   "openfoot_id": "comp_fai_cup_ireland_cup_tsdb",
+   "tsdb_id": 5638,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ],
+   "tsdb_season": "calendar"
+  },
+  {
+   "no": 111,
+   "group": "Domestic cups",
+   "name": "DBU Pokalen (Denmark)",
+   "value": 60,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Denmark",
+   "openfoot_id": "comp_dbu_pokalen_denmark_cup_tsdb",
+   "tsdb_id": 5184,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 112,
+   "group": "Domestic cups",
+   "name": "Norwegian Cup",
+   "value": 60,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Norway",
+   "openfoot_id": "comp_norwegian_cup_cup_tsdb",
+   "tsdb_id": 5634,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 113,
+   "group": "Domestic cups",
+   "name": "Austrian Cup",
+   "value": 60,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Austria",
+   "openfoot_id": "comp_austrian_cup_cup_tsdb",
+   "tsdb_id": 5883,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 114,
+   "group": "Domestic cups",
+   "name": "Swiss Cup",
+   "value": 60,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Switzerland",
+   "openfoot_id": "comp_swiss_cup_cup_tsdb",
+   "tsdb_id": 5489,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 115,
+   "group": "Domestic cups",
+   "name": "Polish Cup",
+   "value": 60,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Poland",
+   "openfoot_id": "comp_polish_cup_cup_tsdb",
+   "tsdb_id": 5838,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 116,
+   "group": "Domestic cups",
+   "name": "Cypriot Cup",
+   "value": 55,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Cyprus",
+   "openfoot_id": "comp_cypriot_cup_cup_tsdb",
+   "tsdb_id": 5744,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 117,
+   "group": "Domestic cups",
+   "name": "Hungarian Cup",
+   "value": 55,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Hungary",
+   "openfoot_id": "comp_hungarian_cup_cup_tsdb",
+   "tsdb_id": 5969,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 118,
+   "group": "Domestic cups",
+   "name": "Irish Cup (Northern Ireland)",
+   "value": 55,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Northern Ireland",
+   "openfoot_id": "comp_irish_cup_northern_ireland_cup_tsdb",
+   "tsdb_id": 5989,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 119,
+   "group": "Domestic cups",
+   "name": "NI League Cup",
+   "value": 50,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Northern Ireland",
+   "openfoot_id": "comp_ni_league_cup_cup_tsdb",
+   "tsdb_id": 5988,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 120,
+   "group": "Domestic cups",
+   "name": "US Open Cup",
+   "value": 60,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "USA",
+   "openfoot_id": "comp_us_open_cup_cup_tsdb",
+   "tsdb_id": 5199,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ],
+   "tsdb_season": "calendar"
+  },
+  {
+   "no": 121,
+   "group": "Domestic cups",
+   "name": "Australia Cup",
+   "value": 55,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Australia",
+   "openfoot_id": "comp_australia_cup_cup_tsdb",
+   "tsdb_id": 5180,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ],
+   "tsdb_season": "calendar"
+  },
+  {
+   "no": 122,
+   "group": "Domestic cups",
+   "name": "Emperor's Cup (Japan)",
+   "value": 60,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Japan",
+   "openfoot_id": "comp_emperor_s_cup_japan_cup_tsdb",
+   "tsdb_id": 5637,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ],
+   "tsdb_season": "calendar"
+  },
+  {
+   "no": 123,
+   "group": "Domestic cups",
+   "name": "J.League Cup",
+   "value": 60,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Japan",
+   "openfoot_id": "comp_j_league_cup_cup_tsdb",
+   "tsdb_id": 5188,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 124,
+   "group": "Domestic cups",
+   "name": "Korea Cup",
+   "value": 55,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "South Korea",
+   "openfoot_id": "comp_korea_cup_cup_tsdb",
+   "tsdb_id": 5635,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ],
+   "tsdb_season": "calendar"
+  },
+  {
+   "no": 125,
+   "group": "Domestic cups",
+   "name": "King's Cup (Saudi Arabia)",
+   "value": 60,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Saudi Arabia",
+   "openfoot_id": "comp_king_s_cup_saudi_arabia_cup_tsdb",
+   "tsdb_id": 5649,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 126,
+   "group": "Domestic cups",
+   "name": "Copa Argentina",
+   "value": 65,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Argentina",
+   "openfoot_id": "comp_copa_argentina_cup_tsdb",
+   "tsdb_id": 4500,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 127,
+   "group": "Domestic cups",
+   "name": "Copa Colombia",
+   "value": 55,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Colombia",
+   "openfoot_id": "comp_copa_colombia_cup_tsdb",
+   "tsdb_id": 5183,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ],
+   "tsdb_season": "calendar"
+  },
+  {
+   "no": 128,
+   "group": "Domestic cups",
+   "name": "Copa Ecuador",
+   "value": 55,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Ecuador",
+   "openfoot_id": "comp_copa_ecuador_cup_tsdb",
+   "tsdb_id": 5636,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ],
+   "tsdb_season": "calendar"
+  },
+  {
+   "no": 129,
+   "group": "Domestic cups",
+   "name": "Copa AUF (Uruguay)",
+   "value": 55,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Uruguay",
+   "openfoot_id": "comp_copa_auf_uruguay_cup_tsdb",
+   "tsdb_id": 5526,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ],
+   "tsdb_season": "calendar"
+  },
+  {
+   "no": 130,
+   "group": "Domestic cups",
+   "name": "Copa Chile",
+   "value": 55,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Chile",
+   "openfoot_id": "comp_copa_chile_cup_tsdb",
+   "tsdb_id": 5378,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ],
+   "tsdb_season": "calendar"
+  },
+  {
+   "no": 131,
+   "group": "Domestic cups",
+   "name": "Copa de la Liga (Chile)",
+   "value": 50,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "cup",
+   "country": "Chile",
+   "openfoot_id": "comp_copa_de_la_liga_chile_cup_tsdb",
+   "tsdb_id": 5858,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ],
+   "tsdb_season": "calendar"
+  },
+  {
+   "no": 132,
+   "group": "Domestic cups",
+   "name": "Women's FA Cup",
+   "value": 65,
+   "prestige": 7,
+   "pool": "women_club",
+   "kind": "cup",
+   "country": "England",
+   "openfoot_id": "comp_women_s_fa_cup_cup_tsdb",
+   "tsdb_id": 5441,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 133,
+   "group": "Domestic cups",
+   "name": "Women's League Cup (England)",
+   "value": 60,
+   "prestige": 7,
+   "pool": "women_club",
+   "kind": "cup",
+   "country": "England",
+   "openfoot_id": "comp_women_s_league_cup_england_cup_tsdb",
+   "tsdb_id": 4887,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 134,
+   "group": "Domestic cups",
+   "name": "DFB-Pokal Frauen",
+   "value": 60,
+   "prestige": 7,
+   "pool": "women_club",
+   "kind": "cup",
+   "country": "Germany",
+   "openfoot_id": "comp_dfb_pokal_frauen_cup_tsdb",
+   "tsdb_id": 5403,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
+   "no": 135,
+   "group": "Domestic cups",
+   "name": "Coppa Italia Women",
+   "value": 55,
+   "prestige": 7,
+   "pool": "women_club",
+   "kind": "cup",
+   "country": "Italy",
+   "openfoot_id": "comp_coppa_italia_women_cup_tsdb",
+   "tsdb_id": 5632,
+   "source": "thesportsdb",
+   "tsdb_match": [
+    "country"
+   ]
+  },
+  {
    "no": 85,
    "group": "Close to home",
    "name": "NIFL Premiership (Northern Ireland)",
