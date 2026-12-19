@@ -181,6 +181,32 @@ nav button.on::before{content:"";position:absolute;top:0;left:25%;right:25%;heig
   font:700 10.5px/1 var(--engraved);letter-spacing:1.4px;cursor:pointer}
 .subtabs button.on{color:#1b1610;background:var(--gold);border-color:var(--gold)}
 .empty{padding:28px 16px;text-align:center;color:var(--mute)}
+/* team search */
+.tsearch{display:flex;align-items:center;gap:8px;margin-top:12px;background:var(--panel);border:1px solid var(--gold-lo);border-radius:12px;padding:0 12px}
+.tsearch svg{width:17px;height:17px;stroke:var(--mute);fill:none;stroke-width:2;flex:none}
+.tsearch input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:inherit;font-size:16px;padding:11px 0}
+.tsearch button{background:none;border:0;color:var(--faint);font-size:16px;cursor:pointer;padding:4px}
+.sug{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 12px;border-top:1px solid var(--line);cursor:pointer}
+.sug:first-child{border-top:0}.sug:active{background:var(--panel2)}
+.sug b{font-weight:700;overflow-wrap:anywhere}.sug b u{text-decoration:none;color:var(--gold-hi)}
+.sug .cp{font:700 10px/1.2 var(--engraved);letter-spacing:1px;color:var(--gold);text-transform:uppercase;text-align:right;flex:none;max-width:45%}
+.recent{margin-top:12px;font-size:12.5px;color:var(--faint)}.recent button{background:none;border:0;color:var(--mute);cursor:pointer;padding:2px 4px;font:inherit;text-decoration:underline}
+.tname{font:700 22px/1.2 var(--plain);margin-top:6px}
+.tsub{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:12.5px;color:var(--faint)}
+.tsub .cp{font:700 10.5px/1.2 var(--engraved);letter-spacing:1px;color:var(--gold);text-transform:uppercase}
+.form{display:flex;gap:4px;margin-top:10px}
+.fm{width:24px;height:24px;border-radius:6px;display:inline-grid;place-items:center;font:800 12px/1 var(--plain);color:#0f1114;flex:none}
+.fm.W{background:var(--green)}.fm.D{background:#8a9099}.fm.L{background:var(--red)}
+.tstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.tstats div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.tstats b{display:block;font:800 17px/1 var(--plain);font-variant-numeric:tabular-nums}.tstats i{display:block;font-style:normal;font-size:10.5px;color:var(--mute);margin-top:4px}
+.trow{display:grid;grid-template-columns:50px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
+.trow:first-child{border-top:0}
+.trow .dd{font:600 11px/1.25 var(--plain);color:var(--mute);text-align:center}.trow .dd b{display:block;color:var(--text);font-size:13px}
+.trow .me{color:var(--gold-hi)}
+.trow .rs{text-align:right}.trow .rs b{display:block;font:800 16px/1 var(--plain);font-variant-numeric:tabular-nums;margin-bottom:4px}
+.trow .rs .fm{width:20px;height:20px;font-size:11px}
+.tlinks{margin-top:8px;font-size:12.5px;color:var(--mute)}.tlinks button{background:none;border:0;color:var(--gold-hi);cursor:pointer;font:inherit;padding:2px 4px;text-decoration:underline}
 .empty b{display:block;font:700 13px/1.4 var(--engraved);letter-spacing:2px;color:var(--gold);margin-bottom:6px}
 
 /* record tabs */
@@ -252,6 +278,7 @@ nav button.on::before{content:"";position:absolute;top:0;left:25%;right:25%;heig
 <header><div class="wrap hd">
   <img src="logo.svg" alt="">
   <h1>Goalscraper</h1>
+  <button class="menu-btn" id="searchBtn" aria-label="Search teams"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
   <button class="menu-btn" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div></header>
 
@@ -416,6 +443,7 @@ function details(g, key){
     <div class="wdlk"><span>${esc(g.home.name)} ${pct(g.pw_home)}</span><span>Draw ${pct(g.pd)}</span><span>${esc(g.away.name)} ${pct(g.pw_away)}</span></div>
     <div class="tr"><div class="n">${esc(g.home.name)}</div>${rates(g.home)}</div>
     <div class="tr"><div class="n">${esc(g.away.name)}</div>${rates(g.away)}</div>
+    <div class="tlinks">Team pages: <button data-team="${esc(g.home.name)}">${esc(g.home.name)}</button> · <button data-team="${esc(g.away.name)}">${esc(g.away.name)}</button></div>
     <div class="dl">${extra}<br>${esc(g.round)}${g.tags.includes("limited_data") ? "<br>Limited data: few results for at least one team, so the score is trimmed slightly." : ""}</div>
   </div>`;
 }
@@ -739,8 +767,15 @@ function checkFold(){
 async function loadMonth(m){
   if (MONTHS[m]) return MONTHS[m];
   const raw = (await getJSON(`results/${m}.json`)) || [];
-  return MONTHS[m] = raw.map(g => ({fid: g.id, ts: g.t, comp: g.c, mine: !!g.m, h: g.h, a: g.a, r: g.r, v1: g.v1,
+  return MONTHS[m] = raw.map(g => ({fid: g.id, ts: g.t, comp: g.c, mine: !!g.m, h: g.h, a: g.a, r: g.r, v1: g.v1, o25: g.o25,
     s: g.s ? Object.fromEntries(Object.entries(g.s).map(([k, v]) => [k, {score: v[0], rank: v[1], pick: !!v[2], team: v[3], listed: v[1] != null}])) : null}));
+}
+function resMini(k, v, g){
+  if (!v.listed) return k === "goals" ? `<span class="mini"><i>EG</i>short</span>` : "";
+  if (!v.pick) return `<span class="mini" style="color:${hue(v.score)}"><i>${SHORT[k]}</i>${Math.round(v.score)}</span>`;
+  const ok = g.r && (k === "goals" ? g.r[0] + g.r[1] > 0 : k === "btts" ? (g.o25 ? g.r[0] + g.r[1] >= 3 : g.r[0] > 0 && g.r[1] > 0) :
+    (k === "misses") !== (v.team === "home" ? g.r[0] > g.r[1] : g.r[1] > g.r[0]));
+  return `<span class="mini pk" style="color:${hue(v.score)}"><i>${SHORT[k]}</i>${Math.round(v.score)}${!g.r ? "" : ok ? `<span class="ok">✓</span>` : `<span class="no">✕</span>`}</span>`;
 }
 let resSeq = 0;
 async function resRows(){
@@ -762,13 +797,7 @@ async function resRows(){
   const l = inRange.filter(g => (!resComp || g.comp === resComp) && (g.h + " " + g.a + " " + g.comp).toLowerCase().includes(q)).sort((a, b) => b.ts - a.ts);
   const picks = l.filter(g => g.s && Object.values(g.s).some(v => v.pick)).length;
   $("#rcount").textContent = `${l.length} result${l.length === 1 ? "" : "s"} · ${picks} with picks · gold = a Goalscraper pick`;
-  const mini = (k, v, g) => {
-    if (!v.listed) return k === "goals" ? `<span class="mini"><i>EG</i>short</span>` : "";
-    if (!v.pick) return `<span class="mini" style="color:${hue(v.score)}"><i>${SHORT[k]}</i>${Math.round(v.score)}</span>`;
-    const ok = g.r && (k === "goals" ? g.r[0] + g.r[1] > 0 : k === "btts" ? (g.o25 ? g.r[0] + g.r[1] >= 3 : g.r[0] > 0 && g.r[1] > 0) :
-      (k === "misses") !== (v.team === "home" ? g.r[0] > g.r[1] : g.r[1] > g.r[0]));
-    return `<span class="mini pk" style="color:${hue(v.score)}"><i>${SHORT[k]}</i>${Math.round(v.score)}${!g.r ? "" : ok ? `<span class="ok">✓</span>` : `<span class="no">✕</span>`}</span>`;
-  };
+  const mini = resMini;
   const shown = l.slice(0, 400);
   let h = "", cur = "";
   for (const g of shown) {
@@ -860,6 +889,109 @@ function banners(){
   $("#banners").innerHTML = b.join("");
 }
 
+/* ---------- team search ---------- */
+let TEAMS = null, teamsLoading = null, teamQ = "", teamSel = null;
+const tkey = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+async function loadTeams(){
+  if (TEAMS) return TEAMS;
+  teamsLoading = teamsLoading || getJSON("teams.json").then(d => {
+    TEAMS = d ? d.teams.map(t => ({name: t[0], league: d.comps[t[1]], k: tkey(t[0]),
+      past: t[2].map(r => ({ts: r[0], opp: r[1], home: !!r[2], gf: r[3], ga: r[4], comp: d.comps[r[5]], fid: r[6]})),
+      next: t[3].map(r => ({ts: r[0], opp: r[1], home: !!r[2], comp: d.comps[r[3]]}))})) : [];
+    return TEAMS; });
+  return teamsLoading;
+}
+const recentTeams = () => { try { return JSON.parse(localStorage.getItem("gsTeams") || "[]"); } catch (e) { return []; } };
+function rememberTeam(n){ try { localStorage.setItem("gsTeams", JSON.stringify([n, ...recentTeams().filter(x => x !== n)].slice(0, 5))); } catch (e) {} }
+function openTeam(name){ teamSel = name; rememberTeam(name); page = "team"; window.scrollTo(0, 0); render(); }
+function searchView(){
+  const rc = recentTeams();
+  return BACK + `<div class="sh"><h2>Find a team</h2><p>Recent results and upcoming games for any team Goalscraper follows.</p></div>
+    <div class="tsearch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+    <input id="tq" placeholder="Team name" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(teamQ)}">${teamQ ? `<button data-tclear aria-label="Clear">✕</button>` : ""}</div>
+    ${rc.length ? `<div class="recent">Recent: ${rc.map(n => `<button data-team="${esc(n)}">${esc(n)}</button>`).join(" · ")}</div>` : ""}
+    <div id="tlist"></div>`;
+}
+let searchSeq = 0;
+async function searchRows(){
+  const seq = ++searchSeq, el = $("#tlist"); if (!el) return;
+  if (!TEAMS) el.innerHTML = `<div class="empty"><b>LOADING TEAMS</b></div>`;
+  const T = await loadTeams(); if (seq !== searchSeq || !$("#tlist")) return;
+  const q = tkey(teamQ.trim());
+  if (!T.length) { el.innerHTML = `<div class="empty"><b>NO TEAM LIST YET</b>It's made by the next run.</div>`; return; }
+  if (q.length < 2) { el.innerHTML = `<div class="empty">Type at least 2 letters · ${T.length.toLocaleString("en-IE")} teams</div>`; return; }
+  const words = q.split(/\s+/);
+  const hit = T.filter(t => words.every(w => t.k.includes(w)));
+  const rank = t => (t.k.startsWith(q) ? 0 : t.k.split(/\s+/).some(w => w.startsWith(words[0])) ? 1 : 2) * 1e4 - t.past.length;
+  const l = hit.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)).slice(0, 40);
+  const mark = n => { const i = tkey(n).indexOf(words[0]); return i < 0 ? esc(n) : esc(n.slice(0, i)) + `<u>${esc(n.slice(i, i + words[0].length))}</u>` + esc(n.slice(i + words[0].length)); };
+  el.innerHTML = l.length ? `<div class="panel" style="margin-top:10px">` + l.map(t => `<div class="sug" data-team="${esc(t.name)}"><b>${mark(t.name)}</b><span class="cp">${esc(t.league)}</span></div>`).join("") + `</div>`
+    + (hit.length > l.length ? `<div class="recent">${hit.length - l.length} more · keep typing to narrow it down</div>` : "")
+    : `<div class="empty"><b>NO TEAMS FOUND</b>Try part of the name, e.g. "utd" or "real".</div>`;
+}
+const fmt = (ts, o) => new Intl.DateTimeFormat("en-IE", {timeZone: TZ, ...o}).format(new Date(ts * 1000));
+const wdl = r => r.gf > r.ga ? "W" : r.gf < r.ga ? "L" : "D";
+function teamView(){
+  const back = `<button class="back" data-tback><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>SEARCH</button>`;
+  if (!TEAMS) { loadTeams().then(() => { if (page === "team") render(); }); return back + `<div class="empty"><b>LOADING</b></div>`; }
+  const t = TEAMS.find(x => x.name === teamSel);
+  const mine = D.games.filter(g => g.home.name === teamSel || g.away.name === teamSel).sort((a, b) => a.ts - b.ts);
+  if (!t && !mine.length) return back + `<div class="empty"><b>NOT FOUND</b>No recent games for ${esc(teamSel)}.</div>`;
+  const past = t ? t.past : [], league = t ? t.league : mine[0].comp;
+  const side = mine.length ? (mine[mine.length - 1].home.name === teamSel ? mine[mine.length - 1].home : mine[mine.length - 1].away) : null;
+  const n = past.length, sum = f => past.reduce((a, r) => a + f(r), 0);
+  let h = back + `<div class="tname">${esc(teamSel)}</div><div class="tsub"><span class="cp">${esc(league)}</span>${side ? `<span>· Rating <b style="color:${hue(side.ovr)}">${side.ovr}</b></span>` : ""}</div>`;
+  if (n) {
+    h += `<div class="form">${past.slice(0, 6).reverse().map(r => `<span class="fm ${wdl(r)}">${wdl(r)}</span>`).join("")}</div>
+      <div class="tstats"><div><b>${(sum(r => r.gf) / n).toFixed(1)}</b><i>scored / game</i></div><div><b>${(sum(r => r.ga) / n).toFixed(1)}</b><i>conceded / game</i></div>
+      <div><b>${Math.round(100 * sum(r => r.gf + r.ga >= 3 ? 1 : 0) / n)}%</b><i>over 2.5</i></div></div>
+      <div class="recent" style="margin-top:6px">Last ${n} game${n === 1 ? "" : "s"}, all competitions · form oldest → newest</div>`;
+  }
+  /* upcoming: scored games in the app's window, then later fixtures we know about */
+  const live = mine.filter(g => !g.result && !(now() > g.ts + 3 * 3600));
+  const later = (t ? t.next : []).filter(f => !mine.some(g => Math.abs(g.ts - f.ts) < 7200));
+  h += `<div class="dayh"><b>Upcoming</b><span>${live.length + later.length || "none known"}</span></div>`;
+  if (live.length || later.length) {
+    const mini = (lab, v) => `<span class="mini" style="color:${hue(v)}"><i>${lab}</i>${v.toFixed(0)}</span>`;
+    h += `<div class="panel">` + live.map(g => {
+      const picks = ["goals", "misses", "ballon", "btts"].filter(k => g.sec[k].pick);
+      const w = g.sec.ballon.pick ? ["BD", g.sec.ballon.score] : g.sec.misses.rank != null ? ["MI", g.sec.misses.score] : g.sec.ballon.listed ? ["BD", g.sec.ballon.score] : null;
+      const nm = s => g[s].name === teamSel ? `<span class="me">${esc(g[s].name)}</span>` : esc(g[s].name);
+      return `<div class="row srow" data-open="team-${g.fid}"><div class="ko">${tm(g.ts)}<small>${esc(fmt(g.ts, {weekday: "short", day: "numeric", month: "short"}))}</small></div>
+        <div class="mid"><div class="teams">${nm("home")}<span class="v">v</span>${nm("away")}</div>
+        <div class="sub"><span class="cp">${esc(g.comp)}</span>${picks.map(k => `<span class="chip gold">${SECNAME[k]} pick</span>`).join("")}${chips(g)}${now() >= g.ts ? `<span class="x">✕</span><span>${ago(now() - g.ts)}</span>` : ""}</div>
+        <div class="minis">${g.sec.goals.listed ? mini("EG", g.sec.goals.score) : `<span class="mini"><i>EG</i>short</span>`}${w ? mini(w[0], w[1]) : ""}${mini("RG", g.sec.btts.score)}${mini("HS", xScore(g.p_home_score))}${mini("AS", xScore(g.p_away_score))}</div></div></div>${details(g, "team")}`;
+    }).join("") + later.map(f => `<div class="trow"><div class="dd">${esc(fmt(f.ts, {weekday: "short"}))}<b>${esc(fmt(f.ts, {day: "numeric", month: "short"}))}</b>${tm(f.ts)}</div>
+        <div class="mid"><div class="teams">${f.home ? `<span class="me">${esc(teamSel)}</span><span class="v">v</span>${esc(f.opp)}` : `${esc(f.opp)}<span class="v">v</span><span class="me">${esc(teamSel)}</span>`}</div>
+        <div class="sub"><span class="cp">${esc(f.comp)}</span><span class="chip grey">Not scored yet</span></div></div><div></div></div>`).join("") + `</div>`;
+    if (later.length) h += `<div class="recent">Games are scored once they're within the next 3 days.</div>`;
+  } else h += `<div class="panel"><div class="empty">No fixtures listed yet.</div></div>`;
+  h += `<div class="dayh"><b>Recent</b><span>${n ? "last " + n : ""}</span></div><div class="panel" id="trecent">${n ? recentRows(past, {}) : `<div class="empty">No results yet.</div>`}</div>`;
+  return h;
+}
+function recentRows(past, rated){
+  return past.map(r => {
+    const g = rated[r.fid], res = wdl(r);
+    const minis = g && g.s ? ["goals", "misses", "ballon", "btts"].filter(k => g.s[k]).map(k => resMini(k, g.s[k], g)).join("") : "";
+    const teams = r.home ? `<span class="me">${esc(teamSel)}</span><span class="v">v</span>${esc(r.opp)}` : `${esc(r.opp)}<span class="v">v</span><span class="me">${esc(teamSel)}</span>`;
+    const score = r.home ? `${r.gf}–${r.ga}` : `${r.ga}–${r.gf}`;
+    return `<div class="trow"><div class="dd">${esc(fmt(r.ts, {weekday: "short"}))}<b>${esc(fmt(r.ts, {day: "numeric", month: "short"}))}</b></div>
+      <div class="mid"><div class="teams">${teams}</div><div class="sub"><span class="cp">${esc(r.comp)}</span></div>${minis ? `<div class="minis">${minis}</div>` : ""}</div>
+      <div class="rs"><b>${score}</b><span class="fm ${res}">${res}</span></div></div>`;
+  }).join("");
+}
+let teamSeq = 0;
+async function teamRecent(){   // our scores and picks for the recent games, from the monthly results files
+  const seq = ++teamSeq, t = TEAMS && TEAMS.find(x => x.name === teamSel);
+  if (!t || !t.past.length || !RIDX) return;
+  const ms = [...new Set(t.past.map(r => fmt(r.ts, {year: "numeric"}) + "-" + new Intl.DateTimeFormat("en-CA", {timeZone: TZ, month: "2-digit"}).format(new Date(r.ts * 1000))))]
+    .filter(m => RIDX.months.includes(m));
+  const all = (await Promise.all(ms.map(loadMonth))).flat();
+  if (seq !== teamSeq || page !== "team") return;
+  const byId = Object.fromEntries(all.filter(g => g.s).map(g => [g.fid, g]));
+  const el = $("#trecent"); if (el) el.innerHTML = recentRows(t.past, byId);
+}
+
 /* ---------- wiring ---------- */
 let tab = "selected", page = null;
 function render(){
@@ -870,6 +1002,8 @@ function render(){
   else if (page === "record") { m.innerHTML = recordView(); if (recTab === "all") resRows(); }
   else if (page === "coverage") m.innerHTML = coverageView();
   else if (page === "how") m.innerHTML = howView();
+  else if (page === "search") { m.innerHTML = searchView(); searchRows(); }
+  else if (page === "team") { m.innerHTML = teamView(); teamRecent(); }
   else m.innerHTML = tab === "selected" ? selectedView() : sectionView(tab);
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", !page && b.dataset.tab === tab));
   tick();
@@ -887,10 +1021,14 @@ setInterval(tick, 1000);
 document.querySelector("nav").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; tab = b.dataset.tab; page = null; window.scrollTo(0, 0); render(); });
 const menu = on => { $("#sheet").classList.toggle("on", on); $("#scrim").classList.toggle("on", on); };
 $("#menuBtn").onclick = () => menu(!$("#sheet").classList.contains("on"));
+$("#searchBtn").onclick = () => { menu(false); page = "search"; window.scrollTo(0, 0); render(); loadTeams(); setTimeout(() => $("#tq")?.focus(), 50); };
 $("#scrim").onclick = () => menu(false);
 $("#sheet").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; page = b.dataset.go; menu(false); window.scrollTo(0, 0); render(); });
 document.addEventListener("click", e => {
   if (e.target.closest("[data-back]")) { page = null; render(); return; }
+  if (e.target.closest("[data-tback]")) { page = "search"; window.scrollTo(0, 0); render(); return; }
+  if (e.target.closest("[data-tclear]")) { teamQ = ""; render(); $("#tq")?.focus(); return; }
+  const tb = e.target.closest("[data-team]"); if (tb) { e.stopPropagation(); openTeam(tb.dataset.team); return; }
   if (e.target.closest("[data-strength]")) { byStrength = !byStrength; keepScroll(); return; }
   if (e.target.closest("#fold")) { foldOpen = !foldOpen; render(); return; }
   const wb = e.target.closest("[data-when]"); if (wb) { when = wb.dataset.when; keepScroll(); return; }
@@ -909,7 +1047,7 @@ document.addEventListener("click", e => {
   if (r) { const d = document.querySelector(`[data-det="${CSS.escape(r.dataset.open)}"]`);
     if (d) { d.classList.toggle("open"); d.classList.contains("open") ? OPEN.add(r.dataset.open) : OPEN.delete(r.dataset.open); } }
 });
-document.addEventListener("input", e => { if (e.target.id === "q") allRows(); if (e.target.id === "rq") { resQ = e.target.value; resRows(); } });
+document.addEventListener("input", e => { if (e.target.id === "tq") { teamQ = e.target.value; searchRows(); } if (e.target.id === "q") allRows(); if (e.target.id === "rq") { resQ = e.target.value; resRows(); } });
 document.addEventListener("change", e => { if (e.target.id === "fc" || e.target.id === "so") allRows();
   if (e.target.id === "dy") { allDay = e.target.value; allRows(); }
   if (e.target.id === "ccomp") { compSel = e.target.value; keepScroll(); }

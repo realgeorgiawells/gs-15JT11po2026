@@ -2244,6 +2244,61 @@ def record_summary(plog, ref_ts, tz):
                      for d, v in sorted(days.items(), reverse=True)]}
 
 
+def build_team_index(store, build, gen, recent=10, ahead=6, days=400):
+    """Team search in the app: every team with a result in the last `days` days, its league, its last `recent`
+    results and its next `ahead` known fixtures (beyond the app's 3-day window too). Published to the site only.
+    teams: [name, league index, [[ts, opponent, home 1/0, goals for, goals against, comp index, game id]...],
+            [[ts, opponent, home 1/0, comp index]...]]"""
+    now = time.time()
+    since = now - days * 86400
+    al = store.team_alias
+    canon = lambda t: al.get(t, t)
+    comps, cidx = [], {}
+
+    def cname(cid):
+        no = build.of_to_no.get(cid)
+        name = build.comp_by_no[no]["name"] if no else store.comp_name(cid)
+        if name not in cidx:
+            cidx[name] = len(comps)
+            comps.append(name)
+        return cidx[name]
+
+    def tname(t):
+        return (store.teams.get(t) or [None])[0] or (store.teams.get(canon(t)) or [None])[0]
+
+    past, fut, seen = defaultdict(list), defaultdict(list), set()
+    for mid, v in store.matches.items():
+        if v[2] < since or not v[0]:
+            continue
+        h, a = canon(v[3]), canon(v[4])
+        if not h or not a or h == a or not tname(h) or not tname(a):
+            continue
+        key = (h, a, v[2] // 7200)                   # the same game listed twice (two feeds, TheSportsDB)
+        if key in seen:
+            continue
+        if v[7] == "finished" and v[5] is not None and v[6] is not None:
+            seen.add(key)
+            past[h].append((v[2], a, 1, v[5], v[6], v[0], mid))
+            past[a].append((v[2], h, 0, v[6], v[5], v[0], mid))
+        elif v[2] > now - 3 * 3600 and v[7] not in ("postponed", "cancelled", "finished"):
+            seen.add(key)
+            fut[h].append((v[2], a, 1, v[0]))
+            fut[a].append((v[2], h, 0, v[0]))
+    teams = []
+    for t in sorted(set(past), key=lambda t: norm(tname(t))):
+        rec = store.teams.get(t) or store.teams.get(canon(t)) or [None, None]
+        league = rec[1] if rec[1] and not store.is_cup(rec[1]) else None
+        if not league:                               # the competition it plays in most, ignoring cups
+            cnt = Counter(g[5] for g in past[t] if not store.is_cup(g[5])) or Counter(g[5] for g in past[t])
+            league = cnt.most_common(1)[0][0]
+        r = sorted(past[t], reverse=True)[:recent]
+        n = sorted(fut[t])[:ahead]
+        teams.append([tname(t), cname(league),
+                      [[g[0], tname(g[1]), g[2], g[3], g[4], cname(g[5]), g[6]] for g in r],
+                      [[g[0], tname(g[1]), g[2], cname(g[3])] for g in n]])
+    return {"generated_utc": gen, "comps": comps, "teams": teams}
+
+
 def build_results(archive, plog, build, store, tz, check, gen):
     """All results for the app: one file per month (every result in the archive) with Goalscraper's section scores
     for the games it rated. Written to the published site only; the archive itself is the permanent copy."""
@@ -2325,7 +2380,7 @@ def write_outputs(build, store, plog, archive, tz, gen, first_archive):
     record["generated_utc"] = gen
     save_json(DATA / "record.json", record)
     index, months = build_results(archive, plog, build, store, tz, check, gen)
-    files = {"results/index.json": index}
+    files = {"results/index.json": index, "teams.json": build_team_index(store, build, gen)}
     files.update({f"results/{m}.json": g for m, g in months.items()})
     return check, files
 
