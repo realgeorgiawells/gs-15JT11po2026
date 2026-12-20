@@ -30,7 +30,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 170
     outputs:
       ran: ${{ steps.build.outputs.ran }}
     steps:
@@ -58,7 +58,7 @@ jobs:
         env:
           OPENFOOT_API_KEY: ${{ secrets.OPENFOOT_API_KEY }}
           MODE_ARG: ${{ github.event_name == 'workflow_dispatch' && (inputs.mode == 'evening' && '--evening' || '--force') || '' }}
-        run: python goalscraper.py $MODE_ARG
+        run: python -u goalscraper.py $MODE_ARG
 
       - name: Save results for next time
         if: always() && hashFiles('data/store.json') != ''
