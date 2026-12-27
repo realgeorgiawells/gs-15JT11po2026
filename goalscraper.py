@@ -1157,6 +1157,9 @@ class Build:
         self.end_ts = int(datetime.combine(last_day + timedelta(days=1), datetime.min.time(), self.tz).timestamp())
         self.cov = {}
         self.notes = []
+        dc = load_json(CONFIG / "derbies.json", {})      # local derbies: closer than form suggests
+        self.derby_shrink = float(dc.get("shrink", 0.0))
+        self.derby_group = {t: i for i, g in enumerate(dc.get("groups", [])) for t in g}
 
     # ---------------- competitions catalogue (refreshed every 3 days) ----------------
     def load_catalogue(self):
@@ -1975,6 +1978,13 @@ class Build:
                      for key, v in sec1.items()}
         return why
 
+    def is_derby(self, h, a):
+        if not self.derby_shrink:
+            return False
+        al = self.store.team_alias
+        gh = self.derby_group.get(h, self.derby_group.get(al.get(h)))
+        return gh is not None and gh == self.derby_group.get(a, self.derby_group.get(al.get(a)))
+
     # ---------------- predictions ----------------
     def predict(self, items, fit):
         S, M = self.S, self.S["model"]
@@ -1986,6 +1996,10 @@ class Build:
             c = self.comp_by_no[no]
             lh, la, (ah, dh), (aa, da) = self.lambdas(fit, m["home"], m["away"], no in NEUTRAL_COMPS)
             p = calibrated(lh, la, group, self.ms)
+            derby = self.is_derby(m["home"], m["away"])
+            if derby:                    # pull the two sides' win chances part of the way towards each other
+                k, mid = self.derby_shrink, (p["w"] + p["l"]) / 2
+                p["w"], p["l"] = (1 - k) * p["w"] + k * mid, (1 - k) * p["l"] + k * mid
             sec = section_scores(p, S)
             limited = min(fit["games"][m["home"]], fit["games"][m["away"]]) < lim_n
             for s in sec.values():
@@ -1993,7 +2007,7 @@ class Build:
                     s["score"] *= M["limited_data_score_factor"]
                 s["score"] = round(max(1.0, min(100.0, s["score"])), 2)
                 s["p"] = round(s["p"], 4)
-            tags = (["limited_data"] if limited else []) + ([] if m.get("time_known", True) else ["time_tbc"])
+            tags = (["limited_data"] if limited else []) + (["derby"] if derby else []) + ([] if m.get("time_known", True) else ["time_tbc"])
             if not sec["goals"]["listed"]:
                 tags.append("too_short")
             out.append({

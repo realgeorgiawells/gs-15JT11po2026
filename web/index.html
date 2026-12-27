@@ -410,6 +410,7 @@ function chips(g, key){
   const o = [];
   if (g.tags.includes("postponed")) o.push(`<span class="chip red">Postponed</span>`);
   if (g.tags.includes("limited_data")) o.push(`<span class="chip amber">Limited data</span>`);
+  if (g.tags.includes("derby")) o.push(`<span class="chip grey">Derby</span>`);
   if (g.tags.includes("time_tbc")) o.push(`<span class="chip grey">Time TBC</span>`);
   if (g.tags.includes("too_short") && (!key || key === "all")) o.push(`<span class="chip grey">Goals too short</span>`);
   if (g.intl) o.push(`<span class="chip grey">International</span>`);
@@ -504,6 +505,7 @@ function whyPanel(g, key){
   const notes = [`Ratings built on ${g.home.games} and ${g.away.games} games in the last year, older ones counting less`];
   if (w.ls != null) notes.push(`${esc(g.comp)} strength: ${w.ls} (the Premier League starts at 100; strengths move with results)`);
   if (g.intl && !X) notes.push(`International: pass mark ${mark} instead of ${passOf(key)[0]}`);
+  if (g.tags.includes("derby")) notes.push("Local derby: the two sides' win chances are pulled 20% closer together, as derbies tend to be tighter than form suggests");
   if (g.tags.includes("limited_data")) notes.push("Limited data: few results for at least one team, so every score is trimmed");
   if (!X && w.np && Math.abs(w.np[key] - s.score) >= 0.5) notes.push(`Without the pull to average this would score ${w.np[key].toFixed(1)}`);
   return `<div class="wy"><h4>WHY ${blocked ? "NOT IN MISSES" : s.score.toFixed(1)}</h4><div class="vd">${what} ${verdict}${blocked ? "" : meter}</div>
