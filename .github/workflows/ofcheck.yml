@@ -16,13 +16,14 @@ jobs:
                       return r.status, json.load(r)
               except urllib.error.HTTPError as e:
                   return e.code, e.read().decode()[:500]
-          mid = "match_fd_sco1_2026-27_21112026_dundee_hearts"
-          st, d = get("matches/" + mid)
-          print("REQUEST 1 matches/<id>:", st)
-          print(json.dumps(d, indent=1)[:6000])
-          txt = json.dumps(d).lower()
-          if st == 200 and not any(w in txt for w in ("card", "event", "incident", "red")):
-              st, d = get("matches/" + mid + "/events")
-              print("REQUEST 2 matches/<id>/events:", st)
-              print(json.dumps(d, indent=1)[:6000] if not isinstance(d, str) else d)
+          st, d = get("matches?date=2026-11-21&competition=comp_scottish_prem_sco")
+          print("REQUEST 2 matches list:", st)
+          rows = d.get("data") if isinstance(d, dict) else None
+          if isinstance(d, dict): print("top-level keys:", list(d))
+          rows = rows if isinstance(rows, list) else (d.get("matches") if isinstance(d, dict) else [])
+          for m in rows or []:
+              if "dundee" in json.dumps(m).lower():
+                  print(json.dumps(m, indent=1)[:5000]); break
+          else:
+              print(json.dumps(d, indent=1)[:3000])
           PY
