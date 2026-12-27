@@ -1,0 +1,28 @@
+name: ofcheck
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          K: ${{ secrets.OPENFOOT_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.error
+          def get(path):
+              req = urllib.request.Request("https://openfootapi.com/v1/" + path, headers={"Authorization": "Bearer " + os.environ["K"], "Accept": "application/json", "User-Agent": "Goalscraper/1.0"})
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as r:
+                      return r.status, json.load(r)
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read().decode()[:500]
+          mid = "match_fd_sco1_2026-27_21112026_dundee_hearts"
+          st, d = get("matches/" + mid)
+          print("REQUEST 1 matches/<id>:", st)
+          print(json.dumps(d, indent=1)[:6000])
+          txt = json.dumps(d).lower()
+          if st == 200 and not any(w in txt for w in ("card", "event", "incident", "red")):
+              st, d = get("matches/" + mid + "/events")
+              print("REQUEST 2 matches/<id>/events:", st)
+              print(json.dumps(d, indent=1)[:6000] if not isinstance(d, str) else d)
+          PY
