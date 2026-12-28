@@ -1838,7 +1838,8 @@
    "country": "Northern Ireland",
    "strength": 36,
    "openfoot_id": "comp_premiership_nir",
-   "picks": false
+   "tsdb_id": 4659,
+   "_about": "Switched back on 28 Dec 2026: results from OpenFootAPI, upcoming games from TheSportsDB (id 4659)."
   },
   {
    "no": 86,
@@ -1851,7 +1852,8 @@
    "country": "Wales",
    "strength": 34,
    "openfoot_id": "comp_cymru_premier_wal",
-   "picks": false
+   "tsdb_id": 4472,
+   "_about": "Switched back on 28 Dec 2026: results from OpenFootAPI, upcoming games from TheSportsDB (id 4472)."
   },
   {
    "no": 87,
@@ -2166,6 +2168,102 @@
    "source": "thesportsdb",
    "team_suffix": "itw",
    "_about": "Not on OpenFootAPI: everything from TheSportsDB (id found by the user). Added 12 Dec 2026."
+  },
+  {
+   "no": 148,
+   "group": "England",
+   "name": "National League North",
+   "value": 85,
+   "prestige": 4,
+   "pool": "men_club",
+   "kind": "league",
+   "country": "England",
+   "strength": 36,
+   "openfoot_id": "comp_national_league_north_eng_tsdb",
+   "tsdb_id": 4681,
+   "source": "thesportsdb",
+   "team_suffix": "eng",
+   "_about": "Not on OpenFootAPI: everything from TheSportsDB (id 4681, checked 28 Dec 2026: 2026-27 season, 24 clubs incl. Darlington, Chester, Macclesfield, Morecambe). Team suffix 'eng' so clubs moving between divisions keep their results."
+  },
+  {
+   "no": 149,
+   "group": "England",
+   "name": "National League South",
+   "value": 85,
+   "prestige": 5,
+   "pool": "men_club",
+   "kind": "league",
+   "country": "England",
+   "strength": 36,
+   "openfoot_id": "comp_national_league_south_eng_tsdb",
+   "tsdb_id": 4682,
+   "source": "thesportsdb",
+   "team_suffix": "eng",
+   "_about": "Not on OpenFootAPI: everything from TheSportsDB (id 4682, checked 28 Dec 2026: 2026-27 season, 24 clubs incl. Torquay, Dagenham & Redbridge, Maidstone, Ebbsfleet). Team suffix 'eng' so clubs moving between divisions keep their results."
+  },
+  {
+   "no": 150,
+   "group": "England",
+   "name": "Northern Premier League Premier Division",
+   "value": 70,
+   "prestige": 6,
+   "pool": "men_club",
+   "kind": "league",
+   "country": "England",
+   "strength": 30,
+   "openfoot_id": "comp_northern_premier_league_premier_division_eng_tsdb",
+   "tsdb_id": 4646,
+   "source": "thesportsdb",
+   "team_suffix": "eng",
+   "_about": "Not on OpenFootAPI: everything from TheSportsDB (id 4646, checked 28 Dec 2026: 2026-27 season, 22 clubs incl. Bury, FC United of Manchester, Workington). Team suffix 'eng' so clubs moving between divisions keep their results."
+  },
+  {
+   "no": 151,
+   "group": "England",
+   "name": "Isthmian League Premier Division",
+   "value": 70,
+   "prestige": 7,
+   "pool": "men_club",
+   "kind": "league",
+   "country": "England",
+   "strength": 30,
+   "openfoot_id": "comp_isthmian_league_premier_division_eng_tsdb",
+   "tsdb_id": 4647,
+   "source": "thesportsdb",
+   "team_suffix": "eng",
+   "_about": "Not on OpenFootAPI: everything from TheSportsDB (id 4647, checked 28 Dec 2026: 2026-27 season, 22 clubs incl. Dulwich Hamlet, Dartford, Welling). Team suffix 'eng' so clubs moving between divisions keep their results."
+  },
+  {
+   "no": 152,
+   "group": "England",
+   "name": "Southern League Premier Division Central",
+   "value": 70,
+   "prestige": 8,
+   "pool": "men_club",
+   "kind": "league",
+   "country": "England",
+   "strength": 30,
+   "openfoot_id": "comp_southern_league_premier_division_central_eng_tsdb",
+   "tsdb_id": 5324,
+   "source": "thesportsdb",
+   "team_suffix": "eng",
+   "_about": "Not on OpenFootAPI: everything from TheSportsDB (id 5324, checked 28 Dec 2026: 2026-27 season, 22 clubs incl. Kettering, Real Bedford, Stourbridge). Team suffix 'eng' so clubs moving between divisions keep their results."
+  },
+  {
+   "no": 153,
+   "group": "England",
+   "name": "Southern League Premier Division South",
+   "value": 70,
+   "prestige": 9,
+   "pool": "men_club",
+   "kind": "league",
+   "country": "England",
+   "strength": 30,
+   "openfoot_id": "comp_southern_league_premier_division_south_eng_tsdb",
+   "tsdb_id": 4648,
+   "source": "thesportsdb",
+   "team_suffix": "eng",
+   "_about": "Not on OpenFootAPI: everything from TheSportsDB (id 4648, checked 28 Dec 2026: 2026-27 season, 22 clubs incl. Bath City, Gloucester City, Taunton). Team suffix 'eng' so clubs moving between divisions keep their results."
   }
  ],
  "other_league_strength": {
