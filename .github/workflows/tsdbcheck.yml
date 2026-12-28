@@ -15,13 +15,16 @@ jobs:
                   except Exception as e:
                       time.sleep(3)
               return {}
-          for i in [4646, 4647, 4648, 5324, 5227, 4681, 4682]:
-              time.sleep(4)
+          for i in [5324, 4681]:
+              time.sleep(8)
               l = ((get(f"lookupleague.php?id={i}").get("leagues")) or [{}])[0]
               teams = set()
               for r in (10, 18):
-                  time.sleep(4)
+                  time.sleep(8)
                   for e in (get(f"eventsround.php?id={i}&r={r}&s=2026-2027").get("events") or []):
                       teams.add(e.get("strHomeTeam")); teams.add(e.get("strAwayTeam"))
+              time.sleep(8)
+              ev = get(f"eventspastleague.php?id={i}").get("events") or []
+              print("PAST", i, [(e.get("dateEvent"), e.get("strHomeTeam"), e.get("strAwayTeam"), e.get("strSeason")) for e in ev[:3]])
               print("ID", i, l.get("strLeague"), l.get("strCurrentSeason"), "| teams:", len(teams), sorted(t for t in teams if t)[:30])
           PY
