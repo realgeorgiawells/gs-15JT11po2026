@@ -2,7 +2,7 @@
 """
 Goalscraper: each morning, rate every game in the next 24 hours for four sections:
   Easy Goals (at least one goal), Misses (a team not to win), Ballon d'Or (a team to win),
-  Raining Goals (both teams to score). Every prediction is stored, settled and used to self-adjust the model.
+  Raining Goals (over 2.5 goals). Every prediction is stored, settled and used to self-adjust the model.
 Data: OpenFootAPI (free Starter plan, 5,000 requests a month).
 
   python goalscraper.py                    # full run: new list for the next 24 hours (needs OPENFOOT_API_KEY)
@@ -15,7 +15,6 @@ and every result is also kept for good in data/archive/ (one file per month), wh
 cache is ever lost. Writes data/*.json and site/ (the app that gets published). Python 3.9+, no packages needed.
 """
 import argparse
-import base64
 import json
 import math
 import os
@@ -824,9 +823,6 @@ class PredLog:
         self.months, self.dirty = {}, set()
         self.score_fixes = []           # TheSportsDB score that OpenFootAPI later gave differently
 
-    def month_of(self, ts):
-        return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m")
-
     def load(self, month):
         if month not in self.months:
             self.months[month] = load_json(self.folder / f"{month}.json", {})
@@ -837,14 +833,14 @@ class PredLog:
             self.load(p.stem)
 
     def put(self, fid, entry, replay=False):
-        m = self.load(self.month_of(entry["ts"]))
+        m = self.load(month_of(entry["ts"]))
         old = m.get(fid)
         if replay and old and not old.get("rp"):
             return                       # never overwrite a real prediction with a replay
         if old and old.get("r") is not None and entry.get("r") is None:
             entry["r"] = old["r"]
         m[fid] = entry
-        self.dirty.add(self.month_of(entry["ts"]))
+        self.dirty.add(month_of(entry["ts"]))
 
     def entries(self, from_ts=0, to_ts=10**12):
         for m in self.months.values():
@@ -934,7 +930,7 @@ class PredLog:
                     or (not st and e["ts"] <= ref_ts - 4 * 3600)
                 if done and str(hs).isdigit() and str(as_).isdigit():
                     e["r"], e["src"] = [int(hs), int(as_)], "tsdb"
-                    self.dirty.add(self.month_of(e["ts"]))
+                    self.dirty.add(month_of(e["ts"]))
                     n += 1
         return n, len(want)
 
@@ -946,26 +942,13 @@ class PredLog:
                 e = m.pop(fid)
                 self.dirty.add(month)
                 n += 1
-                km = self.load(self.month_of(e["ts"]))
+                km = self.load(month_of(e["ts"]))
                 kept = km.get(dupes[fid])
                 if kept is None:
                     km[dupes[fid]] = e
                 elif kept.get("r") is None and e.get("r") is not None:
                     kept["r"] = e["r"]
-                self.dirty.add(self.month_of(e["ts"]))
-        return n
-
-    def mark_old_replays(self):
-        """Earlier versions didn't mark replayed games. They're the ones never ranked (no rank in Raining Goals,
-        where every real prediction has one)."""
-        n = 0
-        for month, m in self.months.items():
-            for e in m.values():
-                b = (e.get("s") or {}).get("btts")
-                if not e.get("rp") and not e.get("v1") and b and b[1] is None:
-                    e["rp"] = 1
-                    self.dirty.add(month)
-                    n += 1
+                self.dirty.add(month_of(e["ts"]))
         return n
 
     def save(self):
@@ -2012,7 +1995,7 @@ class Build:
                 tags.append("too_short")
             out.append({
                 "fid": m["id"], "ts": m["ts"], "comp_no": no, "comp": c["name"], "intl": fit["nat"],
-                "round": m.get("round", ""), "league_name": self.store.comp_name(m["comp"]),
+                "round": m.get("round", ""),
                 "home": {"name": tn(m["home"]), "games": fit["games"][m["home"]],
                          "att": round(rating(ah, 0.6)), "def": round(rating(dh, 0.6)), "ovr": round(rating(ah + dh, 0.9))},
                 "away": {"name": tn(m["away"]), "games": fit["games"][m["away"]],
@@ -2354,35 +2337,6 @@ def build_results(archive, plog, build, store, tz, check, gen):
     return index, files
 
 
-def import_first_version(plog, comp_doc, path):
-    """One-off: the first version kept its Easy Goals picks in data/history.json. Add them to the log, marked as
-    first-version picks (shown on Record, not counted), then remove the old file."""
-    if not path.exists():
-        return 0
-    d = load_json(path, None)
-    if not isinstance(d, dict) or not isinstance(d.get("games"), dict):
-        return 0
-    by_name = {c["name"]: c for c in comp_doc["competitions"]}
-    n = 0
-    for fid, g in d["games"].items():
-        if not g.get("top10") or not g.get("ts"):
-            continue
-        month = plog.load(plog.month_of(g["ts"]))
-        if fid in month and not month[fid].get("rp") and not month[fid].get("v1"):
-            continue                                   # a real prediction already exists
-        c = by_name.get(g.get("comp"))
-        res = g.get("result")
-        month[fid] = {"ts": g["ts"], "c": c["no"] if c else None, "cn": g.get("comp") or "", "h": g.get("home"),
-                      "a": g.get("away"), "i": bool(c and c["pool"].endswith("nat")), "lh": None, "la": None,
-                      "lim": False, "p": {"p00": g.get("p00")}, "s": {"goals": [g.get("score") or 0, g.get("rank"), True, None]},
-                      "r": res if isinstance(res, list) else None, "v1": 1}
-        plog.dirty.add(plog.month_of(g["ts"]))
-        n += 1
-    plog.save()
-    path.unlink()
-    return n
-
-
 def write_outputs(build, store, plog, archive, tz, gen, first_archive):
     """Archive the latest results, then rebuild Record and All results. Returns the files for the site."""
     added = archive.update_from(store)
@@ -2590,11 +2544,6 @@ def main(argv=None):
     archive.merge_upcoming(store)
     plog = PredLog(DATA / "log")
     plog.load_all()
-    if plog.mark_old_replays():
-        plog.save()
-    n1 = import_first_version(plog, comp_doc, DATA / "history.json")
-    if n1:
-        print(f"  added {n1} first-version picks from data/history.json to the record")
     i_start, i_end, _ = intl_pass_cfg(settings)
     settings["_pass_intl"] = (ms.get("intl_pass") or {}).get("value", i_start)
 
@@ -2663,7 +2612,7 @@ def main(argv=None):
     for fid, fix in build.fixture_fixes.items():
         if fix.get("skip") or fix.get("kickoff"):
             right = None if fix.get("skip") else int(datetime.fromisoformat(fix["kickoff"]).timestamp())
-            for m in [plog.load(plog.month_of(build.ref_ts - 86400 * k)) for k in (0, 15, 31)]:
+            for m in [plog.load(month_of(build.ref_ts - 86400 * k)) for k in (0, 15, 31)]:
                 e = m.get(fid)
                 if e and (right is None or abs(e["ts"] - right) > 6 * 3600) and e.get("r") is None:
                     m.pop(fid)
@@ -2678,9 +2627,6 @@ def main(argv=None):
         if datetime.fromtimestamp(g["ts"], tz).date().isoformat() >= first_day:
             g["_carry"] = True
             carry.append(g)
-    for g in carry:                      # lists made before Raining Goals became over 2.5
-        if "p_over25" not in g and g.get("xg_home") is not None:
-            g["p_over25"] = round(match_probs(g["xg_home"], g["xg_away"], 0.0)["o25"], 4)
     rank_by_day(preds + carry, settings, tz)
     for g in carry:
         g.pop("_carry", None)
