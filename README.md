@@ -1,6 +1,6 @@
 # Goalscraper
 
-Every morning at 6:15 Irish time, Goalscraper rates today's games and the next three days' in your chosen competitions
+Every morning at 4:18 Irish time, Goalscraper rates today's games and the next three days' in your chosen competitions
 for four sections and picks the best for each day. Each section in the phone app has three buttons: **Previous** (the last three days' picks with their results, a tab per day), **Today** (games
 that have kicked off move to the bottom; switches to the next day at 23:50) and **Coming up**, the next three days as
 tabs, opening on the nearest. Coming up is a projection, re-scored every morning, with ▲ / ▼ for how far each score
@@ -74,7 +74,7 @@ the clubs' European ids are linked to them.
 | `config/settings.json` | Pass marks, section scales, run times, request limits |
 | `config/competitions.json` | Your competitions, priority values, starting league strengths, OpenFootAPI IDs |
 | `web/` | The app itself (page, logo, icons, offline support) |
-| `.github/workflows/goalscraper.yml` | Runs it on GitHub (6:15 and 18:00 Irish time) and publishes the app |
+| `.github/workflows/goalscraper.yml` | Runs it on GitHub (4:18 and 18:00 Irish time) and publishes the app |
 | `data/archive/` | **Permanent results archive:** every result OpenFootAPI has returned, one file per month, never deleted |
 | `data/log/` | Every prediction Goalscraper has made, with its result |
 | `data/` (other files) | Today's list, record, coverage report, model state |
@@ -101,7 +101,7 @@ add the pair to `config/team_aliases.json` to fix it. Their picks settle from Th
 ## Running it by hand
 
 On GitHub: **Actions → Goalscraper daily → Run workflow**, then pick **full** (a new list now) or **evening**
-(results so far). A manual run never stops the 6:15 run.
+(results so far). A manual run never stops the 4:18 run.
 
 On a computer:
 
