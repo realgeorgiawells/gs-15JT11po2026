@@ -122,3 +122,6 @@ project `gs-15jt11po2026`. Every run copies the finished `site/` to `cloudflare/
 to `main`. The passcode is the Cloudflare secret `PASSCODE`; never ask the user for it or put it in the code. The GitHub Pages
 version stays until the user confirms the locked one works. Before making this repository private, note that the morning
 run takes over two hours (waiting on TheSportsDB's rate limit), about 4,000 Actions minutes a month against 2,000 free.
+
+The same project holds the timer (`HOURS` in `cloudflare/worker.js`): it starts the runs on time with a GitHub token kept as the
+Cloudflare secret `GITHUB_TOKEN` (fine-grained, this repository only, Actions read and write). GitHub's own schedule is the backup.

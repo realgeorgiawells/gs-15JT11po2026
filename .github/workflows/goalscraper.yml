@@ -5,6 +5,8 @@ name: Goalscraper daily
 # matches Irish time (summer or winter) does any work; the others skip in a few seconds. GitHub can start late.
 # Between them, a results check every 3 hours (half past 0, 3, 6, 9, 12, 15, 18, 21 UTC): results so far and
 # postponements, no new list, a few requests each. A late-running evening update after midnight still runs as a results check.
+# GitHub has been starting these hours late, so Cloudflare's timer (cloudflare/worker.js) starts the runs on time and
+# this schedule is the backup: whichever comes second finds the work done and skips.
 # Run it by hand from the Actions tab: "full" makes a new list now, "evening" just fetches results so far.
 on:
   schedule:
@@ -16,9 +18,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "full = new list now, evening = results so far only"
+        description: "full = new list now, evening = results so far only, timer = whatever is due (used by the Cloudflare timer)"
         type: choice
-        options: [full, evening]
+        options: [full, evening, timer]
         default: full
 
 permissions:
@@ -60,7 +62,7 @@ jobs:
         id: build
         env:
           OPENFOOT_API_KEY: ${{ secrets.OPENFOOT_API_KEY }}
-          MODE_ARG: ${{ github.event_name == 'workflow_dispatch' && (inputs.mode == 'evening' && '--evening' || '--force') || '' }}
+          MODE_ARG: ${{ github.event_name == 'workflow_dispatch' && (inputs.mode == 'evening' && '--evening' || inputs.mode == 'timer' && '--scheduled' || '--force') || '' }}
         run: python -u goalscraper.py $MODE_ARG
 
       - name: Save results for next time

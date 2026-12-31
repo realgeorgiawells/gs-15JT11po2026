@@ -24,7 +24,22 @@ input,button{width:100%;padding:14px;border-radius:12px;font:inherit}input{backg
 ${form ? '<label for="p">Passcode</label><input id="p" name="passcode" type="password" autocomplete="current-password" required autofocus><button>Open</button>' : ""}<p role="alert">${msg}</p></form></body></html>`,
     {status, headers: {...SAFE, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"}});
 }
+// Timer: Cloudflare wakes this at 18 minutes past every hour (wrangler.jsonc). At these hours, Irish time, it asks GitHub to
+// run Goalscraper, which works out what's due itself: 4 = the new list, 18 = evening update, the rest = results checks.
+const HOURS = [1, 4, 7, 10, 13, 16, 18, 21];
+const RUN = "https://api.github.com/repos/realgeorgiawells/gs-15JT11po2026/actions/workflows/goalscraper.yml/dispatches";
+async function timer(time, env) {
+  const hour = +new Intl.DateTimeFormat("en-GB", {timeZone: "Europe/Dublin", hour: "2-digit", hourCycle: "h23"}).format(new Date(time));
+  if (!HOURS.includes(hour)) return "not now";
+  if (!env.GITHUB_TOKEN) throw new Error("GITHUB_TOKEN isn't set");
+  const r = await fetch(RUN, {method: "POST", body: JSON.stringify({ref: "main", inputs: {mode: "timer"}}),
+    headers: {authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: "application/vnd.github+json", "user-agent": "goalscraper-timer"}});
+  if (!r.ok) throw new Error(`GitHub said ${r.status}`);      // shows as failed under the project's cron events
+  return "started";
+}
+
 export default {
+  scheduled: (event, env) => timer(event.scheduledTime, env),
   async fetch(req, env) {
     const url = new URL(req.url), secret = (env.PASSCODE || "").trim();
     if (secret.length < MIN) return page(`Not set up yet: the passcode is missing or shorter than ${MIN} characters.`, 503, false);
