@@ -18,23 +18,18 @@ jobs:
           def ev(e):
               keys = ["idEvent","strEvent","strLeague","idLeague","strSeason","dateEvent","strTime","strHomeTeam","strAwayTeam","intHomeScore","intAwayScore","strResult","strStatus","intRound","strFilename","strPostponed","dateEventLocal","strTimestamp"]
               return {k: (e.get(k)[:300] if isinstance(e.get(k), str) else e.get(k)) for k in keys if e.get(k) not in (None, "")}
-          L = [l for l in (get("all_leagues.php").get("leagues") or []) if l.get("strSport") == "Tennis"]
-          print("TENNIS LEAGUES", [(l["idLeague"], l["strLeague"]) for l in L])
-          for d in ["2026-12-30", "2026-12-29", "2026-11-12", "2026-09-05", "2026-07-08"]:
-              time.sleep(4)
+          for lid in (4464, 4517):
+              for path in (f"eventspastleague.php?id={lid}", f"eventsnextleague.php?id={lid}", f"eventsseason.php?id={lid}&s=2026",
+                           f"eventsround.php?id={lid}&r=58&s=2026", f"eventsday.php?d=2026-11-12&l={lid}", f"eventsday.php?d=2026-09-05&l={lid}"):
+                  time.sleep(5)
+                  E = get(path).get("events") or []
+                  print("Q", path, len(E))
+                  for e in E[:2]: print("   ", json.dumps(ev(e)))
+          time.sleep(5)
+          E = get("eventsday.php?d=2026-09-05&s=Tennis").get("events") or []
+          print("RESULTS PRESENT on 3 Sep sample:", sum(1 for e in E if e.get("strResult")), "of", len(E))
+          for d in ["2026-08-31","2026-09-01","2026-09-02","2026-10-20","2026-10-21"]:
+              time.sleep(5)
               E = get(f"eventsday.php?d={d}&s=Tennis").get("events") or []
-              print(f"DAY {d}: {len(E)} events")
-              for e in E[:4]: print("   ", json.dumps(ev(e)))
-          for l in L[:6]:
-              time.sleep(4)
-              E = get(f"eventspastleague.php?id={l['idLeague']}").get("events") or []
-              print("PAST", l["idLeague"], l["strLeague"], len(E))
-              for e in E[:2]: print("   ", json.dumps(ev(e)))
-              time.sleep(4)
-              E = get(f"eventsnextleague.php?id={l['idLeague']}").get("events") or []
-              print("NEXT", l["idLeague"], len(E))
-              for e in E[:2]: print("   ", json.dumps(ev(e)))
-              time.sleep(4)
-              E = get(f"eventsseason.php?id={l['idLeague']}&s=2026").get("events") or []
-              print("SEASON2026", l["idLeague"], len(E), [ (e.get("dateEvent"), e.get("strEvent")) for e in E[:3]])
+              print("DAY", d, len(E), "with result:", sum(1 for e in E if e.get("strResult")))
           PY
