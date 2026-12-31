@@ -1,0 +1,22 @@
+name: peek
+on: workflow_dispatch
+jobs:
+  peek:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'P'
+          import json, time, urllib.request, urllib.parse
+          def get(p):
+              time.sleep(2.2)
+              with urllib.request.urlopen(urllib.request.Request("https://www.thesportsdb.com/api/v1/json/123/" + p, headers={"User-Agent": "Goalscraper"}), timeout=40) as r:
+                  return json.load(r)
+          for c in ["England","Italy","Spain","Germany","France","Netherlands","Australia","Switzerland","Israel","Croatia","Serbia","Cyprus","Ukraine","Saudi Arabia","South Korea","Colombia","Ecuador","Uruguay","Chile","Hungary","Slovakia","Brazil","USA","Ireland"]:
+              d = get("search_all_leagues.php?" + urllib.parse.urlencode({"c": c, "s": "Soccer"})) or {}
+              print("==", c, [(x["idLeague"], x["strLeague"]) for x in (d.get("countries") or d.get("countrys") or [])][:40])
+          d = get("all_leagues.php") or {}
+          print("== ALL", [(x["idLeague"], x["strLeague"]) for x in d.get("leagues", []) if x.get("strSport") == "Soccer" and any(w in x["strLeague"] for w in ("UEFA","Champions","Europa","Conference","Libertadores","Sudamericana","CONCACAF","CAF","AFC","OFC","World Cup","European Championship","Nations League","Copa America","Euro"))])
+          for lid in ("4329",):
+              e = get(f"eventspastleague.php?id={lid}") or {}
+              print("== past", lid, len(e.get("events") or []), [(x["dateEvent"], x["strHomeTeam"], x["intHomeScore"], x["intAwayScore"], x["strAwayTeam"]) for x in (e.get("events") or [])][:15])
+          P
