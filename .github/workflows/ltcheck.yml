@@ -1,0 +1,39 @@
+name: ltcheck
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          K: ${{ secrets.LIVETENNISAPI_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, json, time, urllib.request, urllib.error, collections
+          B = "https://api.livetennisapi.com/api/public/v1"
+          def get(p):
+              req = urllib.request.Request(B + p, headers={"Authorization": "Bearer " + os.environ["K"], "Accept": "application/json", "User-Agent": "SetPoint/0.1"})
+              try:
+                  with urllib.request.urlopen(req, timeout=40) as r:
+                      h = {k: v for k, v in r.headers.items() if "limit" in k.lower() or "quota" in k.lower() or "remaining" in k.lower() or "tier" in k.lower()}
+                      return r.status, json.load(r), h
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read().decode()[:400], {}
+          def show(lab, p, n=1500):
+              st, d, h = get(p)
+              print(f"\n== {lab} {p} -> {st} {h}")
+              print(json.dumps(d, indent=1)[:n] if not isinstance(d, str) else d)
+              time.sleep(2)
+              return d
+          show("health", "/health", 300)
+          up = show("upcoming", "/matches?status=upcoming&limit=100", 2500)
+          show("live", "/matches?status=live&limit=50", 1200)
+          show("completed (expect paid)", "/matches?status=completed&limit=5", 400)
+          show("fixtures", "/fixtures?limit=50", 2000)
+          show("tournaments", "/tournaments?limit=20", 2500)
+          rows = up.get("data") if isinstance(up, dict) else up
+          if isinstance(rows, list):
+              lv = collections.Counter(str(m.get("tour") or m.get("level") or m.get("category") or (m.get("tournament") or {}).get("category")) for m in rows)
+              print("\nUPCOMING by level:", dict(lv), "count", len(rows))
+              if rows:
+                  show("one match", "/matches/" + str(rows[0].get("id")), 2500)
+          PY
