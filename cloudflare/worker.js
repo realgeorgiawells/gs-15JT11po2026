@@ -24,9 +24,9 @@ input,button{width:100%;padding:14px;border-radius:12px;font:inherit}input{backg
 ${form ? '<label for="p">Passcode</label><input id="p" name="passcode" type="password" autocomplete="current-password" required autofocus><button>Open</button>' : ""}<p role="alert">${msg}</p></form></body></html>`,
     {status, headers: {...SAFE, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"}});
 }
-// Timer: Cloudflare wakes this at 18 minutes past every hour (wrangler.jsonc). At these hours, Irish time, it asks GitHub to
-// run Goalscraper, which works out what's due itself: 4 = the new list, 18 = evening update, the rest = results checks.
-const HOURS = [1, 4, 7, 10, 13, 16, 18, 21];
+// Timer: Cloudflare wakes this at 03:18 and 04:18 UTC (wrangler.jsonc); whichever is 4:18 am Irish time (summer or winter)
+// asks GitHub to run Goalscraper, which makes the new list. The evening update and results checks stay on GitHub's schedule.
+const HOURS = [4];
 const RUN = "https://api.github.com/repos/realgeorgiawells/gs-15JT11po2026/actions/workflows/goalscraper.yml/dispatches";
 async function timer(time, env) {
   const hour = +new Intl.DateTimeFormat("en-GB", {timeZone: "Europe/Dublin", hour: "2-digit", hourCycle: "h23"}).format(new Date(time));

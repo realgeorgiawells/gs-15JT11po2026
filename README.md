@@ -74,7 +74,7 @@ the clubs' European ids are linked to them.
 | `config/settings.json` | Pass marks, section scales, run times, request limits |
 | `config/competitions.json` | Your competitions, priority values, starting league strengths, OpenFootAPI IDs |
 | `web/` | The app itself (page, logo, icons, offline support) |
-| `.github/workflows/goalscraper.yml` | Runs it on GitHub (4:18 and 18:00 Irish time) and publishes the app |
+| `.github/workflows/goalscraper.yml` | Runs it on GitHub (4:18 and 18:13 Irish time) and publishes the app |
 | `data/archive/` | **Permanent results archive:** every result OpenFootAPI has returned, one file per month, never deleted |
 | `data/log/` | Every prediction Goalscraper has made, with its result |
 | `data/` (other files) | Today's list, record, coverage report, model state |
@@ -123,5 +123,5 @@ to `main`. The passcode is the Cloudflare secret `PASSCODE`; never ask the user 
 version stays until the user confirms the locked one works. Before making this repository private, note that the morning
 run takes over two hours (waiting on TheSportsDB's rate limit), about 4,000 Actions minutes a month against 2,000 free.
 
-The same project holds the timer (`HOURS` in `cloudflare/worker.js`): it starts the runs on time with a GitHub token kept as the
+The same project holds the timer (`HOURS` in `cloudflare/worker.js`): it starts the morning run on time with a GitHub token kept as the
 Cloudflare secret `GITHUB_TOKEN` (fine-grained, this repository only, Actions read and write). GitHub's own schedule is the backup.

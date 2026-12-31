@@ -9,7 +9,7 @@ Data: OpenFootAPI (free Starter plan, 5,000 requests a month).
   python goalscraper.py --evening          # evening update: results so far and postponements, no new list
   python goalscraper.py --mock             # simulated data, no key needed (for testing)
 
-Scheduled on GitHub: the full run at 4:18 and the evening update at 18:00, Irish time, with a results check every 3 hours in between.
+Scheduled on GitHub: the full run at 4:18 and the evening update at 18:13, Irish time, with a results check every 3 hours in between.
 Results are kept in data/store.json between runs (GitHub's cache), so only the last couple of days are fetched,
 and every result is also kept for good in data/archive/ (one file per month), which rebuilds the store if the
 cache is ever lost. Writes data/*.json and site/ (the app that gets published). Python 3.9+, no packages needed.
@@ -2661,7 +2661,7 @@ def main(argv=None):
     now_local = ref.astimezone(tz)
     today_s = now_local.date().isoformat()
 
-    # Scheduled runs: GitHub wakes it at 03:18 and 04:18 UTC (the 4:18 run) and at 17:00 and 18:00 UTC (the 18:00
+    # Scheduled runs: GitHub wakes it at 03:18 and 04:18 UTC (the 4:18 run) and at 17:13 and 18:13 UTC (the 18:13
     # evening update), so one of each pair matches Irish time in summer and winter; the rest skip. If the morning
     # run didn't happen, the evening one does a full run instead. Manual runs never mark the day as done.
     scheduled = (os.environ.get("GITHUB_EVENT_NAME") == "schedule" or args.scheduled) and not args.force and not args.evening

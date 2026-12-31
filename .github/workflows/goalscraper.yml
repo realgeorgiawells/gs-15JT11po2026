@@ -1,19 +1,19 @@
 name: Goalscraper daily
 
-# The full run is at 4:18 am Irish time and a short evening update at 6 pm, every day, all year round.
-# GitHub's clock is UTC, so each is woken twice (03:18 and 04:18 UTC, 17:00 and 18:00 UTC) and only the one that
+# The full run is at 4:18 am Irish time and a short evening update at 6:13 pm, every day, all year round.
+# GitHub's clock is UTC, so each is woken twice (03:18 and 04:18 UTC, 17:13 and 18:13 UTC) and only the one that
 # matches Irish time (summer or winter) does any work; the others skip in a few seconds. GitHub can start late.
 # Between them, a results check every 3 hours (half past 0, 3, 6, 9, 12, 15, 18, 21 UTC): results so far and
 # postponements, no new list, a few requests each. A late-running evening update after midnight still runs as a results check.
-# GitHub has been starting these hours late, so Cloudflare's timer (cloudflare/worker.js) starts the runs on time and
-# this schedule is the backup: whichever comes second finds the work done and skips.
+# GitHub has been starting these hours late, so Cloudflare's timer (cloudflare/worker.js) starts the morning run on time and
+# this schedule is its backup: whichever comes second finds the list made and skips (or just checks results).
 # Run it by hand from the Actions tab: "full" makes a new list now, "evening" just fetches results so far.
 on:
   schedule:
     - cron: "18 3 * * *"
     - cron: "18 4 * * *"
-    - cron: "0 17 * * *"
-    - cron: "0 18 * * *"
+    - cron: "13 17 * * *"
+    - cron: "13 18 * * *"
     - cron: "30 */3 * * *"
   workflow_dispatch:
     inputs:
