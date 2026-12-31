@@ -862,7 +862,8 @@ function coverageView(){
   h += `</div>`;
   const MS = REC && REC.missing ? Object.entries(REC.missing) : [];
   if (MS.length) {
-    const lbl = {waiting: "still waiting", postponed: "postponed", cancelled: "cancelled", "no result": "no result found (voided)"};
+    const lbl0 = {waiting: "still waiting", postponed: "postponed", cancelled: "cancelled", "no result": "no result found (voided)"};
+    const lbl = new Proxy(lbl0, {get: (o, k) => typeof k === "string" && k.startsWith("replayed ") ? `replayed on ${k.slice(9)}, settled there` : o[k]});
     h += `<div class="sh"><h2 style="font-size:12px">Missing results</h2><p>Games still without a result, by month: tap a month to open it. Postponed and cancelled games are marked, so real gaps stand out.</p></div><div class="panel">`;
     for (const [mo, games] of MS) {
       const n = {}; games.forEach(g => n[g.why] = (n[g.why] || 0) + 1);

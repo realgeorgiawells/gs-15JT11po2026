@@ -988,6 +988,22 @@ class PredLog:
                     break
         return n, sum(len(v) for v in want.values())
 
+    def mark_replays(self):
+        """A voided game that was played later and logged again (same competition and teams, within 70 days) is the
+        same fixture: mark it 'replayed' with the new date, so it is neither retried nor counted twice."""
+        later = defaultdict(list)
+        for m in self.months.values():
+            for fid, e in m.items():
+                if e.get("r") != "void":
+                    later[(e.get("c"), e.get("h"), e.get("a"))].append(e["ts"])
+        for month, m in self.months.items():
+            for fid, e in m.items():
+                if e.get("r") == "void" and e.get("vr") != "replayed":
+                    t = [x for x in later.get((e.get("c"), e.get("h"), e.get("a")), []) if 0 < x - e["ts"] <= 70 * 86400]
+                    if t:
+                        e["vr"], e["replay_ts"] = "replayed", min(t)
+                        self.dirty.add(month)
+
     def retry_voids(self, store, tsdb, comps, ref_ts, max_lookups=40):
         """Games voided for want of a result (not postponed or cancelled), up to 60 days back: look again, first in
         OpenFootAPI's results already fetched, then TheSportsDB by league and day. Three tries each, at most
@@ -998,9 +1014,10 @@ class PredLog:
             if w[7] == "finished" and w[5] is not None and not mid.startswith("tsdb_"):
                 index[(w[0], w[3], w[4])].append((w[2], w[5], w[6]))
         found, todo = 0, defaultdict(list)
+        self.mark_replays()
         for month, m in self.months.items():
             for fid, e in m.items():
-                if e.get("r") != "void" or e.get("vr") in ("postponed", "cancelled") or e["ts"] < ref_ts - 60 * 86400 \
+                if e.get("r") != "void" or e.get("vr") in ("postponed", "cancelled", "replayed") or e["ts"] < ref_ts - 60 * 86400 \
                         or e.get("tries", 0) >= 3:
                     continue
                 v = store.matches.get(fid)
@@ -2302,7 +2319,9 @@ def missing_summary(plog, ref_ts, tz):
         if e.get("rp") or (e.get("r") is not None and e.get("r") != "void"):
             continue
         why = "waiting" if e.get("r") is None else e.get("vr") or "void (reason not recorded)"
-        if e.get("r") == "void" and why not in ("postponed", "cancelled") and e.get("tries", 0) < 3 and e["ts"] >= ref_ts - 60 * 86400:
+        if why == "replayed" and e.get("replay_ts"):
+            why = "replayed " + datetime.fromtimestamp(e["replay_ts"], tz).strftime("%d %b")
+        if e.get("r") == "void" and why not in ("postponed", "cancelled") and not why.startswith("replayed") and e.get("tries", 0) < 3 and e["ts"] >= ref_ts - 60 * 86400:
             why += ", being retried"
         d = datetime.fromtimestamp(e["ts"], tz)
         picks = [k for k, v in (e.get("s") or {}).items() if v and len(v) > 2 and v[2]]
