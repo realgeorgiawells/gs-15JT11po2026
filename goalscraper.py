@@ -9,7 +9,7 @@ Data: OpenFootAPI (free Starter plan, 5,000 requests a month).
   python goalscraper.py --evening          # evening update: results so far and postponements, no new list
   python goalscraper.py --mock             # simulated data, no key needed (for testing)
 
-Scheduled on GitHub: the full run at 6:15 and the evening update at 18:00, Irish time.
+Scheduled on GitHub: the full run at 6:15 and the evening update at 18:00, Irish time, with a results check every 3 hours in between.
 Results are kept in data/store.json between runs (GitHub's cache), so only the last couple of days are fetched,
 and every result is also kept for good in data/archive/ (one file per month), which rebuilds the store if the
 cache is ever lost. Writes data/*.json and site/ (the app that gets published). Python 3.9+, no packages needed.
@@ -2402,7 +2402,7 @@ def finish_feed_dupes(build, plog, archive):
         build.feed_links_new = []
 
 
-def run_evening(api, build, store, plog, archive, tz, state, now_local, first_archive, scheduled=True):
+def run_evening(api, build, store, plog, archive, tz, state, now_local, first_archive, scheduled=True, label="evening"):
     """Evening update: fetch today's (and tomorrow's) games again, settle finished picks, mark postponed games.
     The morning's list, scores and rankings are left exactly as they were."""
     err = None
@@ -2440,19 +2440,30 @@ def run_evening(api, build, store, plog, archive, tz, state, now_local, first_ar
         today["updated_utc"] = gen
         save_json(DATA / "today.json", today)
     cov = load_json(DATA / "coverage.json", {})
-    cov["evening"] = {"at": gen, "requests_used": api.used, "monthly_remaining": api.quota_remaining,
+    cov[label] = {"at": gen, "requests_used": api.used, "monthly_remaining": api.quota_remaining,
                       "settled": settled, "postponed": postponed, "error": err}
     save_json(DATA / "coverage.json", cov)
     plog.save()
     _, files = write_outputs(build, store, plog, archive, tz, gen, first_archive)
-    if scheduled:                      # a manual evening update never cancels the 6 pm one
+    if scheduled and label == "evening":   # a manual evening update never cancels the 6 pm one
         state.update({"evening_local_date": now_local.date().isoformat(), "evening_utc": gen})
+    state["results_utc"] = gen
     save_json(DATA / "state.json", state)
     build_site(files)
     gh_output(ran="true")
-    print(f"Evening update: {finished} of today's games finished, {settled} predictions settled, {postponed} postponed."
+    print(f"{'Results check' if label == 'results' else 'Evening update'}: {finished} of today's games finished, {settled} predictions settled, {postponed} postponed."
           f" Requests used: {api.used}. Monthly left: {api.quota_remaining}." + (f" Problem: {err}" if err else ""))
     return 0
+
+
+def _hours_since(iso, ref):
+    try:
+        t = datetime.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return 99
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    return (ref - t).total_seconds() / 3600
 
 
 def main(argv=None):
@@ -2490,6 +2501,8 @@ def main(argv=None):
             mode = "evening" if done else "full"
         elif m_start <= now_local < e_start and not done:
             mode = "full"
+        elif done and _hours_since(state.get("results_utc") or state.get("evening_utc") or state.get("last_run_utc"), ref) >= 2.5:
+            mode = "results"                          # every 3 hours between runs: results so far, no new list
         else:
             print(f"Nothing due at {now_local:%Y-%m-%d %H:%M} Irish time (already ran, or not time yet). Skipping.")
             gh_output(ran="false")
@@ -2508,7 +2521,7 @@ def main(argv=None):
         api = OpenFoot(key)
 
     R = settings["requests"]
-    print(f"Goalscraper ({'evening update' if mode == 'evening' else 'full run'}): {now_local:%a %d %b %Y %H:%M} Irish time")
+    print(f"Goalscraper ({ {"evening": "evening update", "results": "results check"}.get(mode, "full run") }): {now_local:%a %d %b %Y %H:%M} Irish time")
     store = Store(DATA / "store.json")
     archive = Archive(DATA / "archive")
     first_archive = not archive.months_on_disk()
@@ -2521,7 +2534,7 @@ def main(argv=None):
         ms.setdefault(k, v)
     build = Build(api, settings, comp_doc, store, ref, ms)
     tcfg = settings.get("thesportsdb") or {}
-    if tcfg.get("enabled", True) and mode in ("full", "evening"):
+    if tcfg.get("enabled", True) and mode in ("full", "evening", "results"):
         if args.mock:
             from mockopenfoot import MockSportsDB
             build.tsdb = MockSportsDB(api)
@@ -2560,9 +2573,10 @@ def main(argv=None):
     def save_store():
         store.save(keep_after_ts=build.ref_ts - 500 * 86400, keep_longer=nat_ids, longer_after_ts=build.ref_ts - 1200 * 86400)
 
-    if mode == "evening":
+    if mode in ("evening", "results"):
         try:
-            return run_evening(api, build, store, plog, archive, tz, state, now_local, first_archive, scheduled)
+            return run_evening(api, build, store, plog, archive, tz, state, now_local, first_archive, scheduled,
+                               label=mode)
         finally:
             save_store()
 
@@ -2750,7 +2764,7 @@ def main(argv=None):
     if catchup:
         state["catchup_local_date"] = today_s
     if scheduled:
-        state.update({"last_run_local_date": today_s, "last_run_utc": gen})
+        state.update({"last_run_local_date": today_s, "last_run_utc": gen, "results_utc": gen})
         if mode == "full" and now_local >= now_local.replace(hour=17, minute=0):
             state["evening_local_date"] = today_s     # a late full run also covers the evening update
     else:
