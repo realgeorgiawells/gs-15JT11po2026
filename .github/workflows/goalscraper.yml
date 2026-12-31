@@ -25,8 +25,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: goalscraper
@@ -85,21 +83,3 @@ jobs:
             git pull --rebase --autostash || true
             git push
           fi
-
-      - name: Package the app
-        if: always() && steps.build.outputs.ran == 'true'
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-
-  deploy:
-    needs: build
-    if: always() && needs.build.outputs.ran == 'true'
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/configure-pages@v6
-      - id: deploy
-        uses: actions/deploy-pages@v5
