@@ -114,3 +114,11 @@ python goalscraper.py --mock      # simulated data, no key needed
 
 Needs Python 3.9 or newer and nothing else. The output goes to `site/` (open it through a local web server,
 e.g. `python -m http.server -d site`).
+
+## Private version (Cloudflare)
+
+`cloudflare/worker.js` is the passcode lock (same as My Apps and Set Point) and `wrangler.jsonc` the settings of the Cloudflare
+project `gs-15jt11po2026`. Every run copies the finished `site/` to `cloudflare/public`, and Cloudflare deploys it on each push
+to `main`. The passcode is the Cloudflare secret `PASSCODE`; never ask the user for it or put it in the code. The GitHub Pages
+version stays until the user confirms the locked one works. Before making this repository private, note that the morning
+run takes over two hours (waiting on TheSportsDB's rate limit), about 4,000 Actions minutes a month against 2,000 free.

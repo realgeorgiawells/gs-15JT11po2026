@@ -75,7 +75,9 @@ jobs:
         run: |
           git config user.name "goalscraper-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A data
+          # The finished site: Cloudflare deploys it, behind the passcode, on every push to main
+          if [ -d site ]; then rm -rf cloudflare/public && cp -r site cloudflare/public; fi
+          git add -A data cloudflare/public
           if ! git diff --cached --quiet; then
             git commit -m "Update $(date -u +'%Y-%m-%d %H:%M')"
             git pull --rebase --autostash || true
