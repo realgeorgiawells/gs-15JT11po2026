@@ -226,6 +226,9 @@ class MockSportsDB:
     def __init__(self, api):
         self.api, self.used, self.errors = api, 0, []
 
+    def summary(self):
+        return f"{self.used} requests (mock)"
+
     def team_last(self, team_id):
         return []
 

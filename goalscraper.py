@@ -377,6 +377,12 @@ class SportsDB:
     def __init__(self, key="123", gap=3.0):
         self.key, self.gap = key, gap
         self.used, self.last, self.errors = 0, 0.0, []
+        self.kinds, self.throttled, self.waited, self.t0 = Counter(), 0, 0.0, time.time()
+
+    def summary(self):
+        mins = (time.time() - self.t0) / 60
+        return (f"{self.used} requests in {mins:.0f} min ({', '.join(f'{k} {v}' for k, v in self.kinds.most_common())}); "
+                f"told to slow down {self.throttled} times ({self.waited / 60:.0f} min waiting)")
 
     def get(self, path):
         for attempt in range(6):
@@ -385,13 +391,18 @@ class SportsDB:
                 time.sleep(wait)
             self.last = time.time()
             self.used += 1
+            self.kinds[path.split(".php")[0]] += 1
             req = urllib.request.Request(self.BASE.format(key=self.key) + path, headers={"User-Agent": "Goalscraper"})
             try:
-                with urllib.request.urlopen(req, timeout=40) as r:
+                with urllib.request.urlopen(req, timeout=20) as r:
                     return json.load(r)
             except urllib.error.HTTPError as e:
-                if e.code == 429:              # free key: about 30 a minute
-                    time.sleep(30)
+                if e.code == 429:              # free key: about 30 a minute. Back off, and space requests out a bit more
+                    self.throttled += 1
+                    pause = 20 + 10 * min(attempt, 3)
+                    self.waited += pause
+                    self.gap = min(6.0, self.gap + 0.5)
+                    time.sleep(pause)
                     continue
                 self.errors.append(f"TheSportsDB {path.split('?')[0]}: HTTP {e.code}")
                 return None
@@ -1553,6 +1564,9 @@ class Build:
             # (from the last run): that round and the next, plus more while they're still before the window's end.
             # Otherwise: day lookups to find the round, then the whole round.
             byid, pos = {}, self.store.backfilled.get(f"tsdbround:{lid}")
+            nxt = self.store.backfilled.get(f"tsdbnext:{lid}") or [0, ""]
+            if pos and nxt[0] > self.end_ts + 86400 and nxt[1] and (self.ref.date() - date.fromisoformat(nxt[1])).days < 3:
+                continue          # next game is days beyond the window (winter break, international week): look again in 3 days
             if pos and c.get("tsdb_mode") != "teams":
                 season, rd = pos
                 for r in range(int(rd), int(rd) + 4):
@@ -1562,7 +1576,7 @@ class Build:
                         break
                 if not any((t := tsdb_time(e)) and t >= self.ref_ts for e in byid.values()):
                     byid, pos = {}, None                    # season rolled over or round lost: find it again
-                for d in days[:2]:                          # rearranged games from earlier rounds: today and tomorrow
+                for d in days[:1]:                          # rearranged games from earlier rounds: today
                     byid.update({e.get("idEvent"): e for e in self.tsdb.day(lid, d)})
             if not pos:
                 events = [e for d in days for e in self.tsdb.day(lid, d)]
@@ -1574,6 +1588,8 @@ class Build:
             for e in byid.values():
                 if e.get("strSeason"):
                     self.store.backfilled[f"tsdbseason:{lid}"] = str(e["strSeason"])
+            up = [t for e in byid.values() if (t := tsdb_time(e)) and t >= self.ref_ts]
+            self.store.backfilled[f"tsdbnext:{lid}"] = [min(up) if up else 0, self.ref.date().isoformat()]
             # the earliest round with a game still to come (or played in the last day): where the next run starts
             live = [(int(e["intRound"]), str(e.get("strSeason"))) for e in byid.values()
                     if str(e.get("intRound") or "").isdigit() and e.get("strSeason") and (tsdb_time(e) or 0) >= self.ref_ts - 86400]
@@ -2952,7 +2968,7 @@ def main(argv=None):
     gh_output(ran="true")
     if build.tsdb:
         print(f"TheSportsDB: {sum(build.tsdb_used.values())} games added from {len(build.tsdb_used)} competitions, "
-              f"{len(build.tsdb_skipped)} skipped, {build.tsdb.used} requests.")
+              f"{len(build.tsdb_skipped)} skipped. {build.tsdb.summary()}.")
         for line in build.tsdb_skipped[:10] + build.tsdb.errors[:5]:
             print("  " + line)
     print(f"Plan: {api.plan}. Scored {len(preds)} games. Requests used: {api.used} (run limit {api.limit}). "
