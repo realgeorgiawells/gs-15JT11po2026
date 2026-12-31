@@ -5,7 +5,7 @@ name: Goalscraper daily
 # matches Irish time (summer or winter) does any work; the others skip in a few seconds. GitHub can start late.
 # Between them, a results check every 3 hours (half past 0, 3, 6, 9, 12, 15, 18, 21 UTC): results so far and
 # postponements, no new list, a few requests each. A late-running evening update after midnight still runs as a results check.
-# GitHub has been starting these hours late, so Cloudflare's timer (cloudflare/worker.js) starts the morning run on time and
+# GitHub has been starting these hours late, so Cloudflare's timer (cloudflare/worker.js) starts the morning run and the evening update on time and
 # this schedule is its backup: whichever comes second finds the list made and skips (or just checks results).
 # Run it by hand from the Actions tab: "full" makes a new list now, "evening" just fetches results so far.
 on:
