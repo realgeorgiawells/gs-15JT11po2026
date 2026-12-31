@@ -947,7 +947,7 @@ class PredLog:
         return n, len(want)
 
     def settle_picks_backup(self, tsdb, comps, ref_ts):
-        """Picks only: OpenFootAPI games still without a score about 2.5 hours after kick-off get the final score
+        """OpenFootAPI games still without a score about 2.5 hours after kick-off (picks first, then every other logged game) get the final score
         from TheSportsDB (the league's recent results, matched strictly by both team names and the date).
         OpenFootAPI's own score replaces it when it arrives; any difference is reported."""
         lid = {c["no"]: c.get("results_tsdb_id") for c in comps if c.get("results_tsdb_id")}
@@ -958,11 +958,12 @@ class PredLog:
                     continue
                 if not (ref_ts - 6 * 86400 <= e["ts"] <= ref_ts - 9000):
                     continue
-                if not any(v and v[2] for v in (e.get("s") or {}).values()):
-                    continue                                   # not a pick in any section
                 want[lid[e["c"]]].append((month, e))
+        is_pick = lambda e: any(v and v[2] for v in (e.get("s") or {}).values())
         n = 0
-        for league, entries in sorted(want.items()):
+        # leagues with waiting picks first; every other logged game in the same league is filled in from the same lookups
+        for league, entries in sorted(want.items(), key=lambda kv: (not any(is_pick(e) for _, e in kv[1]), kv[0])):
+            entries.sort(key=lambda me: not is_pick(me[1]))
             evs = {str(x.get("idEvent")): x for x in tsdb.past_league(league)}
             days = sorted({datetime.fromtimestamp(e["ts"], timezone.utc).date().isoformat() for _, e in entries})
             for d in days:
@@ -2439,13 +2440,13 @@ def tsdb_settle(build, plog):
 
 
 def picks_backup(build, plog):
-    """Picks in leagues whose results come from OpenFootAPI: take TheSportsDB's score if OpenFootAPI is slow."""
+    """Leagues whose results come from OpenFootAPI: take TheSportsDB's score if OpenFootAPI is slow (picks first)."""
     if not build.tsdb:
         return
     try:
         n, q = plog.settle_picks_backup(build.tsdb, build.comps, build.ref_ts)
         if q:
-            print(f"  TheSportsDB backup: {n} of {q} waiting picks settled")
+            print(f"  TheSportsDB backup: {n} of {q} waiting games settled (picks first)")
     except Exception as e:
         print(f"  TheSportsDB backup skipped: {e}")
 
