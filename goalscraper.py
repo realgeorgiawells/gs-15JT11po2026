@@ -988,6 +988,53 @@ class PredLog:
                     break
         return n, sum(len(v) for v in want.values())
 
+    def retry_voids(self, store, tsdb, comps, ref_ts, max_lookups=40):
+        """Games voided for want of a result (not postponed or cancelled), up to 60 days back: look again, first in
+        OpenFootAPI's results already fetched, then TheSportsDB by league and day. Three tries each, at most
+        max_lookups TheSportsDB lookups a run. A result found un-voids the game and settles its picks."""
+        lid = {c["no"]: c.get("results_tsdb_id") or (c.get("tsdb_id") if c.get("tsdb_mode") != "teams" else None) for c in comps}
+        index = defaultdict(list)
+        for mid, w in store.matches.items():
+            if w[7] == "finished" and w[5] is not None and not mid.startswith("tsdb_"):
+                index[(w[0], w[3], w[4])].append((w[2], w[5], w[6]))
+        found, todo = 0, defaultdict(list)
+        for month, m in self.months.items():
+            for fid, e in m.items():
+                if e.get("r") != "void" or e.get("vr") in ("postponed", "cancelled") or e["ts"] < ref_ts - 60 * 86400 \
+                        or e.get("tries", 0) >= 3:
+                    continue
+                v = store.matches.get(fid)
+                hit = None
+                if v and v[7] == "finished" and v[5] is not None and v[6] is not None:
+                    hit = [v[5], v[6]]
+                elif v:
+                    h = [x for x in index.get((v[0], v[3], v[4]), []) if abs(x[0] - v[2]) <= 36 * 3600]
+                    hit = [h[0][1], h[0][2]] if h else None
+                if hit:
+                    e["r"] = hit; e.pop("vr", None); e["src"] = "retry"
+                    self.dirty.add(month); found += 1
+                elif lid.get(e.get("c")):
+                    todo[(lid[e["c"]], datetime.fromtimestamp(e["ts"], timezone.utc).date().isoformat())].append((month, e))
+        looked = 0
+        for (league, d), entries in sorted(todo.items(), reverse=True):     # most recent first
+            if not tsdb or looked >= max_lookups:
+                break
+            evs = tsdb.day(league, d)
+            looked += 1
+            for month, e in entries:
+                e["tries"] = e.get("tries", 0) + 1
+                self.dirty.add(month)
+                pool = {"h": e["h"], "a": e["a"]}
+                for ev in evs:
+                    if match_team(ev.get("strHomeTeam") or "", pool, {}) == "h" and match_team(ev.get("strAwayTeam") or "", pool, {}) == "a":
+                        hs, as_, st = ev.get("intHomeScore"), ev.get("intAwayScore"), norm(ev.get("strStatus"))
+                        if st in ("postponed", "cancelled", "canceled", "abandoned"):
+                            e["vr"] = "cancelled" if st.startswith("cancel") else st
+                        elif str(hs).isdigit() and str(as_).isdigit():
+                            e["r"], e["src"] = [int(hs), int(as_)], "tsdb"; e.pop("vr", None); found += 1
+                        break
+        return found, sum(len(v) for v in todo.values()), looked
+
     def merge_feed_dupes(self, dupes):
         """A game predicted under both feeds' ids ({copy id: kept id}): keep one entry, under the kept id."""
         n = 0
@@ -2255,6 +2302,8 @@ def missing_summary(plog, ref_ts, tz):
         if e.get("rp") or (e.get("r") is not None and e.get("r") != "void"):
             continue
         why = "waiting" if e.get("r") is None else e.get("vr") or "void (reason not recorded)"
+        if e.get("r") == "void" and why not in ("postponed", "cancelled") and e.get("tries", 0) < 3 and e["ts"] >= ref_ts - 60 * 86400:
+            why += ", being retried"
         d = datetime.fromtimestamp(e["ts"], tz)
         picks = [k for k, v in (e.get("s") or {}).items() if v and len(v) > 2 and v[2]]
         out[d.strftime("%Y-%m")].append({"d": d.strftime("%d %b"), "ts": e["ts"], "c": e.get("cn"), "h": e.get("h"), "a": e.get("a"),
@@ -2467,6 +2516,15 @@ def picks_backup(build, plog):
         print(f"  TheSportsDB backup skipped: {e}")
 
 
+def retry_voids(build, plog):
+    try:
+        n, waiting, looked = plog.retry_voids(build.store, build.tsdb, build.comps, build.ref_ts)
+        if n or waiting:
+            print(f"  voided games retried: {n} results found; {waiting} still looked for ({looked} TheSportsDB lookups)")
+    except Exception as e:
+        print(f"  void retry skipped: {e}")
+
+
 def finish_feed_dupes(build, plog, archive):
     """Second-feed copies merged this run: remove them from the archive and the prediction log, save new links."""
     if build.feed_dupes:
@@ -2504,6 +2562,7 @@ def run_evening(api, build, store, plog, archive, tz, state, now_local, first_ar
     tsdb_settle(build, plog)
     plog.settle(store, build.ref_ts)
     picks_backup(build, plog)
+    retry_voids(build, plog)
     settled = sum(1 for _, e in plog.entries() if e.get("r") is not None) - before
     gen = datetime.now(timezone.utc).isoformat()
     today = load_json(DATA / "today.json", None)
@@ -2737,6 +2796,7 @@ def main(argv=None):
     tsdb_settle(build, plog)
     plog.settle(store, build.ref_ts)
     picks_backup(build, plog)
+    retry_voids(build, plog)
     build.notes += plog.score_fixes
     cal = Calibrator(ms, plog, build.ref_ts, print)
     if settings.get("self_adjust", True):

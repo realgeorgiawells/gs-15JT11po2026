@@ -867,8 +867,8 @@ function coverageView(){
     for (const [mo, games] of MS) {
       const n = {}; games.forEach(g => n[g.why] = (n[g.why] || 0) + 1);
       const name = new Date(mo + "-15T12:00:00Z").toLocaleDateString("en-IE", {month: "long", year: "numeric"});
-      h += `<details class="miss"><summary><b>${esc(name)}</b> · ${games.length} game${games.length === 1 ? "" : "s"} <small>(${Object.entries(n).map(([k, v]) => `${v} ${esc(lbl[k] || k)}`).join(", ")})</small></summary>
-        ${games.map(g => `<div class="log">${esc(g.d)} · ${esc(g.c || "")} · ${esc(g.h)} v ${esc(g.a)}${g.picks.length ? ` <span class="chip green">pick</span>` : ""}<small>${esc(lbl[g.why] || g.why)}</small></div>`).join("")}</details>`;
+      h += `<details class="miss"><summary><b>${esc(name)}</b> · ${games.length} game${games.length === 1 ? "" : "s"} <small>(${Object.entries(n).map(([k, v]) => `${v} ${esc(lbl[k.split(", ")[0]] || k.split(", ")[0])}${k.includes("retried") ? " (being retried)" : ""}`).join(", ")})</small></summary>
+        ${games.map(g => `<div class="log">${esc(g.d)} · ${esc(g.c || "")} · ${esc(g.h)} v ${esc(g.a)}${g.picks.length ? ` <span class="chip green">pick</span>` : ""}<small>${esc(lbl[g.why.split(", ")[0]] || g.why.split(", ")[0])}${g.why.includes("retried") ? " · being retried" : ""}</small></div>`).join("")}</details>`;
     }
     h += `</div>`;
   }
