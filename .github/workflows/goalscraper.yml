@@ -4,7 +4,7 @@ name: Goalscraper daily
 # GitHub's clock is UTC, so each is woken twice (05:15 and 06:15 UTC, 17:00 and 18:00 UTC) and only the one that
 # matches Irish time (summer or winter) does any work; the others skip in a few seconds. GitHub can start late.
 # Between them, a results check every 3 hours (half past 0, 3, 6, 9, 12, 15, 18, 21 UTC): results so far and
-# postponements, no new list, a few requests each. Only after that day's morning run; nothing overnight.
+# postponements, no new list, a few requests each. A late-running evening update after midnight still runs as a results check.
 # Run it by hand from the Actions tab: "full" makes a new list now, "evening" just fetches results so far.
 on:
   schedule:

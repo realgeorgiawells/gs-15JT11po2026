@@ -410,6 +410,9 @@ class SportsDB:
     def team_next(self, team_id):
         return [e for e in ((self.get(f"eventsnext.php?id={team_id}") or {}).get("events") or []) if e]
 
+    def past_league(self, league_id):
+        return [e for e in ((self.get(f"eventspastleague.php?id={league_id}") or {}).get("events") or []) if e]
+
     def round(self, league_id, rnd, season):
         return [e for e in ((self.get(f"eventsround.php?id={league_id}&r={rnd}&s={season}") or {}).get("events") or []) if e]
 
@@ -885,7 +888,16 @@ class PredLog:
                     self.dirty.add(month)
                     continue
                 if v and v[7] == "finished" and v[5] is not None and v[6] is not None:
+                    if check and [v[5], v[6]] != e["r"]:
+                        self.score_fixes.append(f"{e['h']} v {e['a']}: TheSportsDB had {e['r'][0]}-{e['r'][1]}, OpenFootAPI {v[5]}-{v[6]} (used OpenFootAPI's)")
+                    if check and [v[5], v[6]] == e["r"]:
+                        e["src"] = "openfoot"
+                        self.dirty.add(month)
+                        continue
                     e["r"] = [v[5], v[6]]
+                    e.pop("src", None)
+                elif check:
+                    continue                       # settled early from TheSportsDB; OpenFootAPI hasn't caught up yet
                 elif (v and v[7] in ("postponed", "cancelled")) or e["ts"] < ref_ts - 4 * 86400:
                     e["r"] = "void"
                 else:
@@ -933,6 +945,47 @@ class PredLog:
                     self.dirty.add(month_of(e["ts"]))
                     n += 1
         return n, len(want)
+
+    def settle_picks_backup(self, tsdb, comps, ref_ts):
+        """Picks only: OpenFootAPI games still without a score about 2.5 hours after kick-off get the final score
+        from TheSportsDB (the league's recent results, matched strictly by both team names and the date).
+        OpenFootAPI's own score replaces it when it arrives; any difference is reported."""
+        lid = {c["no"]: c.get("results_tsdb_id") for c in comps if c.get("results_tsdb_id")}
+        want = defaultdict(list)
+        for month, m in self.months.items():
+            for fid, e in m.items():
+                if fid.startswith("tsdb_") or e.get("r") is not None or not lid.get(e.get("c")):
+                    continue
+                if not (ref_ts - 6 * 86400 <= e["ts"] <= ref_ts - 9000):
+                    continue
+                if not any(v and v[2] for v in (e.get("s") or {}).values()):
+                    continue                                   # not a pick in any section
+                want[lid[e["c"]]].append((month, e))
+        n = 0
+        for league, entries in sorted(want.items()):
+            evs = {str(x.get("idEvent")): x for x in tsdb.past_league(league)}
+            days = sorted({datetime.fromtimestamp(e["ts"], timezone.utc).date().isoformat() for _, e in entries})
+            for d in days:
+                evs.update({str(x.get("idEvent")): x for x in tsdb.day(league, d)})
+            for month, e in entries:
+                for ev in evs.values():
+                    try:
+                        t = datetime.fromisoformat(f"{ev.get('dateEvent')}T{(ev.get('strTime') or '12:00:00')[:8]}").replace(tzinfo=timezone.utc).timestamp()
+                    except ValueError:
+                        continue
+                    if abs(t - e["ts"]) > 30 * 3600:
+                        continue
+                    pool = {"h": e["h"], "a": e["a"]}
+                    if match_team(ev.get("strHomeTeam") or "", pool, {}) != "h" or match_team(ev.get("strAwayTeam") or "", pool, {}) != "a":
+                        continue
+                    hs, as_, st = ev.get("intHomeScore"), ev.get("intAwayScore"), norm(ev.get("strStatus"))
+                    if st in ("match finished", "ft", "aet", "pen", "after extra time", "after penalties") or (not st and e["ts"] <= ref_ts - 4 * 3600):
+                        if str(hs).isdigit() and str(as_).isdigit():
+                            e["r"], e["src"] = [int(hs), int(as_)], "tsdb"
+                            self.dirty.add(month)
+                            n += 1
+                    break
+        return n, sum(len(v) for v in want.values())
 
     def merge_feed_dupes(self, dupes):
         """A game predicted under both feeds' ids ({copy id: kept id}): keep one entry, under the kept id."""
@@ -2385,6 +2438,18 @@ def tsdb_settle(build, plog):
         print(f"  TheSportsDB scores skipped: {e}")
 
 
+def picks_backup(build, plog):
+    """Picks in leagues whose results come from OpenFootAPI: take TheSportsDB's score if OpenFootAPI is slow."""
+    if not build.tsdb:
+        return
+    try:
+        n, q = plog.settle_picks_backup(build.tsdb, build.comps, build.ref_ts)
+        if q:
+            print(f"  TheSportsDB backup: {n} of {q} waiting picks settled")
+    except Exception as e:
+        print(f"  TheSportsDB backup skipped: {e}")
+
+
 def finish_feed_dupes(build, plog, archive):
     """Second-feed copies merged this run: remove them from the archive and the prediction log, save new links."""
     if build.feed_dupes:
@@ -2421,6 +2486,7 @@ def run_evening(api, build, store, plog, archive, tz, state, now_local, first_ar
     before = sum(1 for _, e in plog.entries() if e.get("r") is not None)
     tsdb_settle(build, plog)
     plog.settle(store, build.ref_ts)
+    picks_backup(build, plog)
     settled = sum(1 for _, e in plog.entries() if e.get("r") is not None) - before
     gen = datetime.now(timezone.utc).isoformat()
     today = load_json(DATA / "today.json", None)
@@ -2501,8 +2567,9 @@ def main(argv=None):
             mode = "evening" if done else "full"
         elif m_start <= now_local < e_start and not done:
             mode = "full"
-        elif done and _hours_since(state.get("results_utc") or state.get("evening_utc") or state.get("last_run_utc"), ref) >= 2.5:
-            mode = "results"                          # every 3 hours between runs: results so far, no new list
+        elif (done or state.get("last_run_local_date") == (now_local.date() - timedelta(days=1)).isoformat()) \
+                and _hours_since(state.get("results_utc") or state.get("evening_utc") or state.get("last_run_utc"), ref) >= 2.5:
+            mode = "results"     # every 3 hours: results so far, no new list (after midnight too, for late or delayed runs)
         else:
             print(f"Nothing due at {now_local:%Y-%m-%d %H:%M} Irish time (already ran, or not time yet). Skipping.")
             gh_output(ran="false")
@@ -2652,6 +2719,7 @@ def main(argv=None):
             plog.put(p["fid"], log_entry(p))
     tsdb_settle(build, plog)
     plog.settle(store, build.ref_ts)
+    picks_backup(build, plog)
     build.notes += plog.score_fixes
     cal = Calibrator(ms, plog, build.ref_ts, print)
     if settings.get("self_adjust", True):

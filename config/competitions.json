@@ -17,7 +17,8 @@
    "kind": "league",
    "country": "England",
    "strength": 100,
-   "openfoot_id": "comp_premier_league_eng"
+   "openfoot_id": "comp_premier_league_eng",
+   "results_tsdb_id": 4328
   },
   {
    "no": 2,
@@ -29,7 +30,8 @@
    "kind": "league",
    "country": "England",
    "strength": 72,
-   "openfoot_id": "comp_championship_eng"
+   "openfoot_id": "comp_championship_eng",
+   "results_tsdb_id": 4329
   },
   {
    "no": 3,
@@ -41,7 +43,8 @@
    "kind": "league",
    "country": "England",
    "strength": 60,
-   "openfoot_id": "comp_league_one_eng"
+   "openfoot_id": "comp_league_one_eng",
+   "results_tsdb_id": 4396
   },
   {
    "no": 4,
@@ -53,7 +56,8 @@
    "kind": "league",
    "country": "England",
    "strength": 52,
-   "openfoot_id": "comp_league_two_eng"
+   "openfoot_id": "comp_league_two_eng",
+   "results_tsdb_id": 4397
   },
   {
    "no": 5,
@@ -152,7 +156,8 @@
    "kind": "league",
    "country": "Italy",
    "strength": 90,
-   "openfoot_id": "comp_serie_a_it"
+   "openfoot_id": "comp_serie_a_it",
+   "results_tsdb_id": 4332
   },
   {
    "no": 11,
@@ -164,7 +169,8 @@
    "kind": "league",
    "country": "Spain",
    "strength": 92,
-   "openfoot_id": "comp_laliga_es"
+   "openfoot_id": "comp_laliga_es",
+   "results_tsdb_id": 4335
   },
   {
    "no": 12,
@@ -176,7 +182,8 @@
    "kind": "league",
    "country": "Germany",
    "strength": 89,
-   "openfoot_id": "comp_bundesliga_de"
+   "openfoot_id": "comp_bundesliga_de",
+   "results_tsdb_id": 4331
   },
   {
    "no": 13,
@@ -188,7 +195,8 @@
    "kind": "league",
    "country": "France",
    "strength": 84,
-   "openfoot_id": "comp_ligue_1_fr"
+   "openfoot_id": "comp_ligue_1_fr",
+   "results_tsdb_id": 4334
   },
   {
    "no": 14,
@@ -226,7 +234,8 @@
    "kind": "league",
    "country": "Netherlands",
    "strength": 76,
-   "openfoot_id": "comp_eredivisie_nl"
+   "openfoot_id": "comp_eredivisie_nl",
+   "results_tsdb_id": 4337
   },
   {
    "no": 17,
@@ -324,7 +333,8 @@
    "kind": "league",
    "country": "Australia",
    "strength": 52,
-   "openfoot_id": "comp_a_league_aus"
+   "openfoot_id": "comp_a_league_aus",
+   "results_tsdb_id": 4356
   },
   {
    "no": 24,
@@ -401,7 +411,8 @@
    "pool": "men_club",
    "kind": "cup",
    "country": "World",
-   "openfoot_id": "comp_uefa_champions_league"
+   "openfoot_id": "comp_uefa_champions_league",
+   "results_tsdb_id": 4480
   },
   {
    "no": 28,
@@ -412,7 +423,8 @@
    "pool": "men_club",
    "kind": "cup",
    "country": "World",
-   "openfoot_id": "comp_uefa_europa_league"
+   "openfoot_id": "comp_uefa_europa_league",
+   "results_tsdb_id": 4481
   },
   {
    "no": 29,
@@ -423,7 +435,8 @@
    "pool": "men_club",
    "kind": "cup",
    "country": "World",
-   "openfoot_id": "comp_uefa_conference_league"
+   "openfoot_id": "comp_uefa_conference_league",
+   "results_tsdb_id": 5071
   },
   {
    "no": 30,
@@ -876,7 +889,8 @@
    "kind": "league",
    "country": "Israel",
    "strength": 55,
-   "openfoot_id": "comp_ligat_ha_al_isr"
+   "openfoot_id": "comp_ligat_ha_al_isr",
+   "results_tsdb_id": 4644
   },
   {
    "no": 60,
@@ -888,7 +902,8 @@
    "kind": "league",
    "country": "Croatia",
    "strength": 58,
-   "openfoot_id": "comp_hnl_cro"
+   "openfoot_id": "comp_hnl_cro",
+   "results_tsdb_id": 4629
   },
   {
    "no": 61,
@@ -1049,7 +1064,8 @@
    "kind": "league",
    "country": "Germany",
    "strength": 70,
-   "openfoot_id": "comp_2_bundesliga_de"
+   "openfoot_id": "comp_2_bundesliga_de",
+   "results_tsdb_id": 4399
   },
   {
    "no": 74,
@@ -1195,7 +1211,8 @@
    "pool": "men_club",
    "kind": "cup",
    "country": "Germany",
-   "openfoot_id": "comp_dfb_pokal_de"
+   "openfoot_id": "comp_dfb_pokal_de",
+   "results_tsdb_id": 4485
   },
   {
    "no": 81,
@@ -1206,7 +1223,8 @@
    "pool": "men_club",
    "kind": "cup",
    "country": "Spain",
-   "openfoot_id": "comp_copa_del_rey_es"
+   "openfoot_id": "comp_copa_del_rey_es",
+   "results_tsdb_id": 4483
   },
   {
    "no": 82,
@@ -1217,7 +1235,8 @@
    "pool": "men_club",
    "kind": "cup",
    "country": "Italy",
-   "openfoot_id": "comp_coppa_italia_it"
+   "openfoot_id": "comp_coppa_italia_it",
+   "results_tsdb_id": 4506
   },
   {
    "no": 83,
@@ -1228,7 +1247,8 @@
    "pool": "men_club",
    "kind": "cup",
    "country": "France",
-   "openfoot_id": "comp_coupe_de_france_fr"
+   "openfoot_id": "comp_coupe_de_france_fr",
+   "results_tsdb_id": 4484
   },
   {
    "no": 84,

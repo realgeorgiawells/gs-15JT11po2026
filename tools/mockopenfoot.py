@@ -235,6 +235,9 @@ class MockSportsDB:
     def round(self, league_id, rnd, season):
         return []
 
+    def past_league(self, league_id):
+        return []
+
     def day(self, league_id, d):
         self.used += 1
         if league_id != self.LEAGUE:
