@@ -988,18 +988,32 @@ class PredLog:
                     break
         return n, sum(len(v) for v in want.values())
 
-    def mark_replays(self):
-        """A voided game that was played later and logged again (same competition and teams, within 70 days) is the
-        same fixture: mark it 'replayed' with the new date, so it is neither retried nor counted twice."""
+    CALENDAR_SEASON = {"Brazil", "USA", "Norway", "Sweden", "Finland", "Ireland", "South Korea", "Japan", "China", "Iceland",
+                       "Colombia", "Ecuador", "Uruguay", "Chile", "Argentina", "Paraguay", "Peru", "Faroe Islands"}
+
+    @staticmethod
+    def _season(fid, ts, calendar):
+        m = re.search(r"_(\d{4}(?:-\d{2})?)_", fid)
+        if m:
+            return m.group(1)
+        d = datetime.fromtimestamp(ts, timezone.utc)
+        return str(d.year) if calendar else (f"{d.year}-{(d.year + 1) % 100:02d}" if d.month >= 7 else f"{d.year - 1}-{d.year % 100:02d}")
+
+    def mark_replays(self, comps=()):
+        """A voided game that was played later in the same season and logged again (same competition and teams,
+        within 70 days) is the same fixture: mark it 'replayed' with the new date, so it is neither retried nor
+        counted twice."""
+        cal = {c["no"] for c in comps if c.get("country") in self.CALENDAR_SEASON}
         later = defaultdict(list)
         for m in self.months.values():
             for fid, e in m.items():
                 if e.get("r") != "void":
-                    later[(e.get("c"), e.get("h"), e.get("a"))].append(e["ts"])
+                    later[(e.get("c"), e.get("h"), e.get("a"))].append((e["ts"], self._season(fid, e["ts"], e.get("c") in cal)))
         for month, m in self.months.items():
             for fid, e in m.items():
                 if e.get("r") == "void" and e.get("vr") != "replayed":
-                    t = [x for x in later.get((e.get("c"), e.get("h"), e.get("a")), []) if 0 < x - e["ts"] <= 70 * 86400]
+                    sn = self._season(fid, e["ts"], e.get("c") in cal)
+                    t = [x for x, xs in later.get((e.get("c"), e.get("h"), e.get("a")), []) if 0 < x - e["ts"] <= 70 * 86400 and xs == sn]
                     if t:
                         e["vr"], e["replay_ts"] = "replayed", min(t)
                         self.dirty.add(month)
@@ -1014,7 +1028,7 @@ class PredLog:
             if w[7] == "finished" and w[5] is not None and not mid.startswith("tsdb_"):
                 index[(w[0], w[3], w[4])].append((w[2], w[5], w[6]))
         found, todo = 0, defaultdict(list)
-        self.mark_replays()
+        self.mark_replays(comps)
         for month, m in self.months.items():
             for fid, e in m.items():
                 if e.get("r") != "void" or e.get("vr") in ("postponed", "cancelled", "replayed") or e["ts"] < ref_ts - 60 * 86400 \
