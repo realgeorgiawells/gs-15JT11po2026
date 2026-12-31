@@ -1,0 +1,40 @@
+name: tsdbcheck
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import json, time, urllib.request
+          def get(p):
+              for a in range(3):
+                  try:
+                      with urllib.request.urlopen("https://www.thesportsdb.com/api/v1/json/123/" + p, timeout=30) as r:
+                          return json.load(r)
+                  except Exception as e:
+                      time.sleep(5)
+              return {}
+          def ev(e):
+              keys = ["idEvent","strEvent","strLeague","idLeague","strSeason","dateEvent","strTime","strHomeTeam","strAwayTeam","intHomeScore","intAwayScore","strResult","strStatus","intRound","strFilename","strPostponed","dateEventLocal","strTimestamp"]
+              return {k: (e.get(k)[:300] if isinstance(e.get(k), str) else e.get(k)) for k in keys if e.get(k) not in (None, "")}
+          L = [l for l in (get("all_leagues.php").get("leagues") or []) if l.get("strSport") == "Tennis"]
+          print("TENNIS LEAGUES", [(l["idLeague"], l["strLeague"]) for l in L])
+          for d in ["2026-12-30", "2026-12-29", "2026-11-12", "2026-09-05", "2026-07-08"]:
+              time.sleep(4)
+              E = get(f"eventsday.php?d={d}&s=Tennis").get("events") or []
+              print(f"DAY {d}: {len(E)} events")
+              for e in E[:4]: print("   ", json.dumps(ev(e)))
+          for l in L[:6]:
+              time.sleep(4)
+              E = get(f"eventspastleague.php?id={l['idLeague']}").get("events") or []
+              print("PAST", l["idLeague"], l["strLeague"], len(E))
+              for e in E[:2]: print("   ", json.dumps(ev(e)))
+              time.sleep(4)
+              E = get(f"eventsnextleague.php?id={l['idLeague']}").get("events") or []
+              print("NEXT", l["idLeague"], len(E))
+              for e in E[:2]: print("   ", json.dumps(ev(e)))
+              time.sleep(4)
+              E = get(f"eventsseason.php?id={l['idLeague']}&s=2026").get("events") or []
+              print("SEASON2026", l["idLeague"], len(E), [ (e.get("dateEvent"), e.get("strEvent")) for e in E[:3]])
+          PY
