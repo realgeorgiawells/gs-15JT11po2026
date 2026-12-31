@@ -130,6 +130,7 @@ header{position:sticky;top:0;z-index:15;background:rgba(15,17,20,.92);backdrop-f
 .mini{font:700 11px/1 var(--plain);padding:4px 6px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);font-variant-numeric:tabular-nums}
 .mini i{font-style:normal;font-family:var(--engraved);font-size:9px;letter-spacing:.8px;color:var(--faint);margin-right:4px}
 /* record / coverage / how */
+.miss{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)}.miss summary{cursor:pointer;font-size:13px;padding:4px 0}.miss summary small{color:var(--mute,#888)}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
 .stat .k{font:700 10px/1.2 var(--engraved);letter-spacing:1.6px;color:var(--gold);text-transform:uppercase}
@@ -858,7 +859,20 @@ function coverageView(){
       <div class="m">${c.note ? esc(c.note) : (c.matched || []).map(m => esc(m.name)).join(", ")}</div></div>
       <div style="text-align:right"><span class="chip ${cls}">${label}</span>${detail ? `<div class="m">${detail}</div>` : ""}</div></div>`;
   }
-  return h + `</div>`;
+  h += `</div>`;
+  const MS = REC && REC.missing ? Object.entries(REC.missing) : [];
+  if (MS.length) {
+    const lbl = {waiting: "still waiting", postponed: "postponed", cancelled: "cancelled", "no result": "no result found (voided)"};
+    h += `<div class="sh"><h2 style="font-size:12px">Missing results</h2><p>Games still without a result, by month: tap a month to open it. Postponed and cancelled games are marked, so real gaps stand out.</p></div><div class="panel">`;
+    for (const [mo, games] of MS) {
+      const n = {}; games.forEach(g => n[g.why] = (n[g.why] || 0) + 1);
+      const name = new Date(mo + "-15T12:00:00Z").toLocaleDateString("en-IE", {month: "long", year: "numeric"});
+      h += `<details class="miss"><summary><b>${esc(name)}</b> · ${games.length} game${games.length === 1 ? "" : "s"} <small>(${Object.entries(n).map(([k, v]) => `${v} ${esc(lbl[k] || k)}`).join(", ")})</small></summary>
+        ${games.map(g => `<div class="log">${esc(g.d)} · ${esc(g.c || "")} · ${esc(g.h)} v ${esc(g.a)}${g.picks.length ? ` <span class="chip green">pick</span>` : ""}<small>${esc(lbl[g.why] || g.why)}</small></div>`).join("")}</details>`;
+    }
+    h += `</div>`;
+  }
+  return h;
 }
 function howView(){
   return `<button class="back" data-back><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>BACK</button>

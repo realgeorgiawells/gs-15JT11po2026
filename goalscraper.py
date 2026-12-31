@@ -882,7 +882,7 @@ class PredLog:
                     if hit:
                         e["r"], e["m"] = [hit[0][2], hit[0][3]], hit[0][1]
                     elif e["ts"] < ref_ts - 14 * 86400:
-                        e["r"] = "void"
+                        e["r"], e["vr"] = "void", "no result"
                     else:
                         continue
                     self.dirty.add(month)
@@ -899,7 +899,7 @@ class PredLog:
                 elif check:
                     continue                       # settled early from TheSportsDB; OpenFootAPI hasn't caught up yet
                 elif (v and v[7] in ("postponed", "cancelled")) or e["ts"] < ref_ts - 4 * 86400:
-                    e["r"] = "void"
+                    e["r"], e["vr"] = "void", (v[7] if v and v[7] in ("postponed", "cancelled") else "no result")
                 else:
                     continue
                 self.dirty.add(month)
@@ -2247,6 +2247,21 @@ def tally():
     return {"won": 0, "lost": 0, "void": 0}
 
 
+def missing_summary(plog, ref_ts, tz):
+    """Games that ended without a result, by month, for the hidden list on Coverage: still waiting, postponed,
+    cancelled, or no result found within 4 days (voided). Lets postponements be told apart from real gaps."""
+    out = defaultdict(list)
+    for fid, e in plog.entries(ref_ts - 400 * 86400, ref_ts - 9000):
+        if e.get("rp") or (e.get("r") is not None and e.get("r") != "void"):
+            continue
+        why = "waiting" if e.get("r") is None else e.get("vr") or "void (reason not recorded)"
+        d = datetime.fromtimestamp(e["ts"], tz)
+        picks = [k for k, v in (e.get("s") or {}).items() if v and len(v) > 2 and v[2]]
+        out[d.strftime("%Y-%m")].append({"d": d.strftime("%d %b"), "ts": e["ts"], "c": e.get("cn"), "h": e.get("h"), "a": e.get("a"),
+                                         "why": why, "picks": picks})
+    return {m: sorted(v, key=lambda x: x["ts"]) for m, v in sorted(out.items(), reverse=True)}
+
+
 def record_summary(plog, ref_ts, tz):
     """Every real pick (not replays), settled or waiting, plus per-section summaries. First-version picks are listed
     but not counted."""
@@ -2400,6 +2415,7 @@ def write_outputs(build, store, plog, archive, tz, gen, first_archive):
     check = model_check(plog, build.ref_ts)
     record = record_summary(plog, build.ref_ts, tz)
     record["generated_utc"] = gen
+    record["missing"] = missing_summary(plog, build.ref_ts, tz)
     save_json(DATA / "record.json", record)
     index, months = build_results(archive, plog, build, store, tz, check, gen)
     files = {"results/index.json": index, "teams.json": build_team_index(store, build, gen)}
