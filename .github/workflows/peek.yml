@@ -8,15 +8,25 @@ jobs:
           python3 - <<'P'
           import json, time, urllib.request, urllib.parse
           def get(p):
-              time.sleep(2.2)
+              time.sleep(1.5)
               with urllib.request.urlopen(urllib.request.Request("https://www.thesportsdb.com/api/v1/json/123/" + p, headers={"User-Agent": "Goalscraper"}), timeout=40) as r:
                   return json.load(r)
-          for c in ["England","Italy","Spain","Germany","France","Netherlands","Australia","Switzerland","Israel","Croatia","Serbia","Cyprus","Ukraine","Saudi Arabia","South Korea","Colombia","Ecuador","Uruguay","Chile","Hungary","Slovakia","Brazil","USA","Ireland"]:
-              d = get("search_all_leagues.php?" + urllib.parse.urlencode({"c": c, "s": "Soccer"})) or {}
-              print("==", c, [(x["idLeague"], x["strLeague"]) for x in (d.get("countries") or d.get("countrys") or [])][:40])
-          d = get("all_leagues.php") or {}
-          print("== ALL", [(x["idLeague"], x["strLeague"]) for x in d.get("leagues", []) if x.get("strSport") == "Soccer" and any(w in x["strLeague"] for w in ("UEFA","Champions","Europa","Conference","Libertadores","Sudamericana","CONCACAF","CAF","AFC","OFC","World Cup","European Championship","Nations League","Copa America","Euro"))])
-          for lid in ("4329",):
-              e = get(f"eventspastleague.php?id={lid}") or {}
-              print("== past", lid, len(e.get("events") or []), [(x["dateEvent"], x["strHomeTeam"], x["intHomeScore"], x["intAwayScore"], x["strAwayTeam"]) for x in (e.get("events") or [])][:15])
+          ids = {"Premier League":4328,"Championship":4329,"League One":4396,"League Two":4397,"Eredivisie":4337,"Eerste Divisie":4338,"A-League":4356,"Champions League":4480,"Europa League":4481,"Conference League":5071,"FA Cup":4482,"Swiss Super League":4675,"Serbian SuperLiga":4589,"Cypriot":4720,"Ukrainian":4354,"Saudi":4668,"K League":4689,"Colombia":4497,"Ecuador":4757,"Uruguay":4432,"Chile":4627,"Hungary":4690,"Slovakia":4691,"Brazil Serie B":4404,"USL":4405,"Copa do Brasil":4725,"Libertadores":4501,"Sudamericana":4724,"AFC CL":4720,"Ireland Women":5005}
+          for name, lid in ids.items():
+              time.sleep(2.5)
+              try:
+                  d = get(f"lookupleague.php?id={lid}") or {}
+                  L = (d.get("leagues") or [{}])[0]
+                  print("==", name, lid, "->", L.get("strLeague"), "|", L.get("strCountry"))
+              except Exception as e:
+                  print("==", name, lid, "error", e)
+          time.sleep(3)
+          e = get("eventspastleague.php?id=4329") or {}
+          print("== past 4329", len(e.get("events") or []), [(x["dateEvent"], x["strHomeTeam"], x["intHomeScore"], x["intAwayScore"], x["strAwayTeam"]) for x in (e.get("events") or [])])
+          time.sleep(3)
+          e = get("eventsday.php?d=2026-12-29&s=Soccer") or {}
+          print("== day all soccer", len(e.get("events") or []))
+          time.sleep(3)
+          e = get("searchevents.php?e=Birmingham_City_vs_Cardiff_City&d=2026-12-29") or {}
+          print("== search", [(x.get("dateEvent"), x.get("strEvent"), x.get("intHomeScore"), x.get("intAwayScore")) for x in (e.get("event") or [])])
           P
