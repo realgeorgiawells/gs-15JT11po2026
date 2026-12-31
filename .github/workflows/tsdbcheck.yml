@@ -18,18 +18,31 @@ jobs:
           def ev(e):
               keys = ["idEvent","strEvent","strLeague","idLeague","strSeason","dateEvent","strTime","strHomeTeam","strAwayTeam","intHomeScore","intAwayScore","strResult","strStatus","intRound","strFilename","strPostponed","dateEventLocal","strTimestamp"]
               return {k: (e.get(k)[:300] if isinstance(e.get(k), str) else e.get(k)) for k in keys if e.get(k) not in (None, "")}
-          for lid in (4464, 4517):
-              for path in (f"eventspastleague.php?id={lid}", f"eventsnextleague.php?id={lid}", f"eventsseason.php?id={lid}&s=2026",
-                           f"eventsround.php?id={lid}&r=58&s=2026", f"eventsday.php?d=2026-11-12&l={lid}", f"eventsday.php?d=2026-09-05&l={lid}"):
-                  time.sleep(5)
-                  E = get(path).get("events") or []
-                  print("Q", path, len(E))
-                  for e in E[:2]: print("   ", json.dumps(ev(e)))
-          time.sleep(5)
-          E = get("eventsday.php?d=2026-09-05&s=Tennis").get("events") or []
-          print("RESULTS PRESENT on 3 Sep sample:", sum(1 for e in E if e.get("strResult")), "of", len(E))
-          for d in ["2026-08-31","2026-09-01","2026-09-02","2026-10-20","2026-10-21"]:
-              time.sleep(5)
+          import collections
+          def rnd(lid, r, season):
+              time.sleep(7)
+              E = get(f"eventsround.php?id={lid}&r={r}&s={season}").get("events") or []
+              names = collections.Counter(e["strEvent"].split(" ")[0] + " " + e["strEvent"].split(" ")[1] for e in E)
+              res = sum(1 for e in E if e.get("strResult"))
+              days = sorted(set(e.get("dateEvent") for e in E))
+              print("ROUND", lid, r, season, "events", len(E), "with result", res, "days", days[:1], days[-1:], dict(names.most_common(2)))
+              return E
+          E = rnd(4464, 46, 2026)                 # US Open men
+          if E: print("   last:", json.dumps(ev(E[-1]))[:400])
+          rnd(4517, 41, 2026)                     # US Open women
+          for r in (20, 30, 35, 50, 55): rnd(4464, r, 2026)
+          for r in (20, 30, 50): rnd(4517, r, 2026)
+          for d in ["2026-09-01", "2026-09-02", "2026-06-02", "2026-03-10"]:
+              time.sleep(7)
               E = get(f"eventsday.php?d={d}&s=Tennis").get("events") or []
               print("DAY", d, len(E), "with result:", sum(1 for e in E if e.get("strResult")))
+          for lid in (4464, 4517):
+              time.sleep(7)
+              E = get(f"eventsseason.php?id={lid}&s=2027").get("events") or []
+              print("SEASON 2027", lid, len(E), [(e.get("dateEvent"), e.get("strEvent")) for e in E[:4]])
+              rnd(lid, 1, 2027)
+          for d in ["2027-01-02", "2027-01-04", "2027-01-05"]:
+              time.sleep(7)
+              E = get(f"eventsday.php?d={d}&s=Tennis").get("events") or []
+              print("DAY", d, len(E), [e.get("strEvent") for e in E])
           PY
