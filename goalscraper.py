@@ -378,6 +378,7 @@ class SportsDB:
         self.key, self.gap = key, gap
         self.used, self.last, self.errors = 0, 0.0, []
         self.kinds, self.throttled, self.waited, self.t0 = Counter(), 0, 0.0, time.time()
+        self.base_gap, self.ok_run = gap, 0
 
     def summary(self):
         mins = (time.time() - self.t0) / 60
@@ -395,9 +396,14 @@ class SportsDB:
             req = urllib.request.Request(self.BASE.format(key=self.key) + path, headers={"User-Agent": "Goalscraper"})
             try:
                 with urllib.request.urlopen(req, timeout=20) as r:
-                    return json.load(r)
+                    out = json.load(r)
+                self.ok_run += 1
+                if self.ok_run >= 20 and self.gap > self.base_gap:     # getting through again: back to the usual pace
+                    self.gap, self.ok_run = max(self.base_gap, self.gap - 0.5), 0
+                return out
             except urllib.error.HTTPError as e:
                 if e.code == 429:              # free key: about 30 a minute. Back off, and space requests out a bit more
+                    self.ok_run = 0
                     self.throttled += 1
                     pause = 20 + 10 * min(attempt, 3)
                     self.waited += pause
@@ -1366,7 +1372,7 @@ class Build:
         if not got:
             self.notes.append(f"No finished games returned for {self.store.comp_name(cid)} {season}")
 
-    def tsdb_only_results(self):
+    def tsdb_only_results(self, budget=None):
         """Leagues OpenFootAPI has no data for (source "thesportsdb" in competitions.json, e.g. the Czech First
         League): results come from TheSportsDB round by round. First time: last season and this one (about 60
         lookups); after that only the latest rounds. Teams get their own ids (team_<name>_<team_suffix>)."""
@@ -1374,7 +1380,8 @@ class Build:
             return
         y, mo = self.ref.year, self.ref.month
         label = lambda s: s[:4] + "/" + s[-2:] if "-" in s else s      # OpenFootAPI style: 2026/27 or 2026
-        budget = int(self.S.get("thesportsdb", {}).get("history_lookups_per_run", 60))   # first-time loads go in chunks
+        if budget is None:
+            budget = int(self.S.get("thesportsdb", {}).get("history_lookups_per_run", 60))   # first-time loads go in chunks
         winter = mo in (11, 12, 1, 2)
         # leagues in season load their history first (calendar-year leagues like the League of Ireland rest Nov-Feb)
         for c in sorted(self.comps, key=lambda c: (winter and c.get("tsdb_season") == "calendar", -c.get("value", 0))):
@@ -1547,7 +1554,32 @@ class Build:
         finally:
             self.drop_tsdb_duplicates()
 
-    def _add_tsdb_fixtures(self):
+    PREFETCH_FRESH = 12 * 3600          # fixtures looked up by an evening/overnight check count as fresh for 12 hours
+
+    def prefetch_tsdb(self, max_requests=150, results_budget=40):
+        """Small checks through the day do part of the morning run's TheSportsDB work, so that run is shorter:
+        a slice of the TheSportsDB-only leagues' results every time, and from 6 pm on, the next morning's
+        fixtures for a batch of leagues (the morning run skips leagues looked up in the last 12 hours)."""
+        if not self.tsdb:
+            return
+        t0, u0 = time.time(), self.tsdb.used
+        self.tsdb_only_results(budget=results_budget)
+        local = self.ref.astimezone(self.tz)
+        if local.hour >= 18 or local.hour < 4:
+            first = local.date() + timedelta(days=1 if local.hour >= 18 else 0)      # the next morning run's day
+            last_day = first + timedelta(days=int(self.S.get("days_ahead", 1)))
+            keep = self.end_ts
+            self.end_ts = int(datetime.combine(last_day + timedelta(days=1), datetime.min.time(), self.tz).timestamp())
+            try:
+                self._add_tsdb_fixtures(prefetch_limit=self.tsdb.used + max_requests)
+            finally:
+                self.end_ts = keep
+                self.drop_tsdb_duplicates()
+        done = sum(1 for k, v in self.store.backfilled.items() if k.startswith("tsdbfix:") and v[0] >= self.ref_ts - 60)
+        self.log(f"  TheSportsDB ahead of the morning run: {self.tsdb.used - u0} requests in {(time.time() - t0) / 60:.0f} min"
+                 + (f", fixtures for {done} leagues" if done else ""))
+
+    def _add_tsdb_fixtures(self, prefetch_limit=None):
         old = self.ref_ts - 20 * 86400
         only = {c["openfoot_id"] for c in self.comps if c.get("source") == "thesportsdb" and c.get("openfoot_id")}
         for k in [k for k, v in self.store.matches.items() if k.startswith("tsdb_") and v[2] < old and v[0] not in only]:
@@ -1563,6 +1595,22 @@ class Build:
             # the free key returns at most 3 games per league per day, so fixtures come by round. Known round
             # (from the last run): that round and the next, plus more while they're still before the window's end.
             # Otherwise: day lookups to find the round, then the whole round.
+            stamp = self.store.backfilled.get(f"tsdbfix:{lid}")
+            fresh = stamp and stamp[0] >= self.ref_ts - self.PREFETCH_FRESH and stamp[1] >= self.end_ts
+            if prefetch_limit is not None:
+                if fresh:
+                    continue
+                if self.tsdb.used >= prefetch_limit:
+                    break                                   # the rest at the next check (or the morning run)
+                self.store.backfilled[f"tsdbfix:{lid}"] = [self.ref_ts, self.end_ts]
+            elif fresh:
+                # looked up by an overnight check: its games are already stored; count them for the coverage page
+                n = sum(1 for k, v in self.store.matches.items()
+                        if k.startswith("tsdb_") and v[0] == cid and self.ref_ts <= v[2] < self.end_ts)
+                if n:
+                    self.tsdb_leagues[c["no"]] = [c["name"]]
+                    self.tsdb_used[c["no"]] += n
+                continue
             byid, pos = {}, self.store.backfilled.get(f"tsdbround:{lid}")
             nxt = self.store.backfilled.get(f"tsdbnext:{lid}") or [0, ""]
             if pos and nxt[0] > self.end_ts + 86400 and nxt[1] and (self.ref.date() - date.fromisoformat(nxt[1])).days < 3:
@@ -2601,6 +2649,10 @@ def run_evening(api, build, store, plog, archive, tz, state, now_local, first_ar
         build.link_continental()
         d0 = build.ref.astimezone(timezone.utc).date()
         build.sweep([d0.isoformat(), (d0 + timedelta(days=1)).isoformat()])
+        try:
+            build.prefetch_tsdb()
+        except Exception as e:                               # never lets the results check fail
+            print(f"  TheSportsDB look-ahead skipped: {e}"[:200])
     except BudgetExhausted:
         err = "Request limit reached, so the evening update was skipped."
     except (PlanBlocked, ApiError) as e:
